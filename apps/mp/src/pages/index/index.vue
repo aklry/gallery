@@ -264,7 +264,6 @@ async function handleLike(picture: PictureItem) {
             likedPictureIds.value.delete(pictureId)
             localLikeCounts.value[pictureId] = Math.max(0, getLikeCount(picture) - 1)
         }
-        uni.showToast({ title: '操作失败', icon: 'none' })
     }
 }
 
@@ -291,7 +290,6 @@ async function handleFavorite(picture: PictureItem) {
             collectedPictureIds.value.delete(pictureId)
             localCollectionCounts.value[pictureId] = Math.max(0, getCollectionCount(picture) - 1)
         }
-        uni.showToast({ title: '操作失败', icon: 'none' })
     }
 }
 

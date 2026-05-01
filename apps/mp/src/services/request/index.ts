@@ -1,6 +1,6 @@
 import MD5 from 'crypto-js/md5'
-import { API_BASE_URL, AUTH_EXPIRED_EVENT } from '@/constants/api'
-import { clearStoredCookie, getStoredCookie, setStoredCookie } from './cookie'
+import { API_BASE_URL } from '@/constants/api'
+import { getStoredCookie, setStoredCookie } from './cookie'
 import {
     type ApiResponse,
     type HttpMethod,
@@ -8,10 +8,10 @@ import {
     buildApiUrl,
     extractSetCookie,
     isApiSuccess,
-    isNotLoginResponse,
     normalizeRequestError,
     resolveContentType
 } from './request-core'
+import { triggerStatusCodeHandler, type ResponseInterceptorConfig } from './response-interceptor'
 
 export interface RequestOptions<TData = unknown> {
     method?: HttpMethod
@@ -46,13 +46,6 @@ export class RequestError<T = unknown> extends Error {
         this.code = options?.code
         this.statusCode = options?.statusCode
         this.response = options?.response
-    }
-}
-
-function handleUnauthorized(skipAuthHandler?: boolean) {
-    clearStoredCookie()
-    if (!skipAuthHandler) {
-        uni.$emit(AUTH_EXPIRED_EVENT)
     }
 }
 
@@ -103,6 +96,10 @@ export function request<T = unknown, TData = unknown>(url: string, options: Requ
     const method = options.method || 'GET'
     const requestUrl = buildApiUrl(options.baseUrl || API_BASE_URL, url)
     const header = buildHeaders(method, options.header)
+    const interceptorConfig: ResponseInterceptorConfig = {
+        showErrorToast: options.showErrorToast,
+        skipAuthHandler: options.skipAuthHandler
+    }
 
     return new Promise<T>((resolve, reject) => {
         uni.request({
@@ -130,9 +127,8 @@ export function request<T = unknown, TData = unknown>(url: string, options: Requ
 
                 const response = res.data as ApiResponse<T>
 
-                if (isNotLoginResponse(response)) {
-                    handleUnauthorized(options.skipAuthHandler)
-                }
+                // 触发全局状态码处理器
+                triggerStatusCodeHandler(response, interceptorConfig)
 
                 const error = new RequestError(response?.message || '请求失败', {
                     code: response?.code,
@@ -157,6 +153,10 @@ export function uploadFile<T = unknown, TFormData extends Record<string, unknown
 ) {
     const requestUrl = buildApiUrl(options.baseUrl || API_BASE_URL, url)
     const header = buildHeaders('POST', options.header, { jsonContentType: false })
+    const interceptorConfig: ResponseInterceptorConfig = {
+        showErrorToast: options.showErrorToast,
+        skipAuthHandler: options.skipAuthHandler
+    }
 
     return new Promise<T>((resolve, reject) => {
         uni.uploadFile({
@@ -193,9 +193,8 @@ export function uploadFile<T = unknown, TFormData extends Record<string, unknown
                     return
                 }
 
-                if (isNotLoginResponse(response)) {
-                    handleUnauthorized(options.skipAuthHandler)
-                }
+                // 触发全局状态码处理器
+                triggerStatusCodeHandler(response, interceptorConfig)
 
                 const error = new RequestError(response.message || '上传失败', {
                     code: response.code,
@@ -241,3 +240,4 @@ export const http = {
 
 export * from './cookie'
 export * from './request-core'
+export * from './response-interceptor'
