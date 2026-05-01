@@ -6,5 +6,7 @@ export const envConfigSchema = Joi.object({
     ENV: Joi.string().valid('development', 'production', 'test').default('development'),
     PORT: Joi.number().port().default(3000),
     REDIS_PASSWORD: Joi.string().allow('').default(''),
-    TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0)
+    TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0),
+    WECHAT_MINI_APP_ID: Joi.string().trim().required(),
+    WECHAT_MINI_APP_SECRET: Joi.string().trim().required()
 })

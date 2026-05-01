@@ -5,10 +5,12 @@ import {
     FindUserDto,
     UpdateUserDto,
     EditUserDto,
-    UploadAvatarDto,
     UserRegisterByEmailDto,
     UserLoginByEmailDto,
-    EmailValidateDto
+    UserLoginByWechatDto,
+    EmailValidateDto,
+    UploadAvatarDto,
+    UploadAvatarUrlDto
 } from './dto'
 import {
     Controller,
@@ -120,6 +122,20 @@ export class UserController {
         return this.responseService.success(data)
     }
 
+    @Post('/login/wechat')
+    @ApiResponse({ type: UserLoginVo })
+    @ApiOperation({ summary: 'WeChat mini program login' })
+    async userLoginByWechat(
+        @Req() req: Request,
+        @Body(new ValidationPipe()) userLoginByWechatDto: UserLoginByWechatDto
+    ) {
+        const data = await this.userService.userLoginByWechat(req, userLoginByWechatDto)
+        req.session.user = data
+        this.permissionKit.setSession(data.id, data)
+        this.permissionKit.login(data.id)
+        return this.responseService.success(data)
+    }
+
     @Post('/logout')
     @UseGuards(AuthGuard)
     @ApiResponse({ type: UserLogoutVo })
@@ -206,8 +222,7 @@ export class UserController {
         schema: {
             type: 'object',
             properties: {
-                file: { type: 'file', format: 'binary' },
-                prefix: { type: 'string' }
+                file: { type: 'file', format: 'binary' }
             }
         }
     })
@@ -217,6 +232,27 @@ export class UserController {
         @Body(new ValidationPipe()) uploadAvatarDto: UploadAvatarDto
     ) {
         const picture = await this.userService.uploadUserAvatar(file, uploadAvatarDto)
+        return this.responseService.success({
+            url: picture.url
+        })
+    }
+
+    @Post('/update/avatar/url')
+    @UseGuards(AuthGuard)
+    @ApiOperation({ summary: '上传头像(url)' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: ['url'],
+            properties: {
+                url: { type: 'string' },
+                prefix: { type: 'string' }
+            }
+        }
+    })
+    @ApiResponse({ type: UploadAvatarVo })
+    async uploadUserAvatarByUrl(@Body(new ValidationPipe()) uploadAvatarUrlDto: UploadAvatarUrlDto) {
+        const picture = await this.userService.uploadUserAvatarByUrl(uploadAvatarUrlDto)
         return this.responseService.success({
             url: picture.url
         })

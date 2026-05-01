@@ -9,7 +9,8 @@ const yamlConfigSchema = Joi.object<YamlOssConfig>({
         region: Joi.string().trim().required(),
         accessKeyId: Joi.string().trim().required(),
         accessKeySecret: Joi.string().trim().required(),
-        bucket: Joi.string().trim().required()
+        bucket: Joi.string().trim().required(),
+        secure: Joi.number().valid(0, 1).required()
     }).required(),
     bailian: Joi.object({
         apiKey: Joi.string().trim().required()

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import { PrismaService } from '@core/prisma/prisma.service'
 import { ConfigService } from '@nestjs/config'
 import Captcha20230305, { VerifyIntelligentCaptchaRequest } from '@alicloud/captcha20230305'
@@ -15,7 +16,9 @@ import {
     FindUserDto,
     UpdateUserDto,
     UploadAvatarDto,
+    UploadAvatarUrlDto,
     UserLoginDto,
+    UserLoginByWechatDto,
     UserRegisterByEmailDto,
     UserRegisterDto,
     UserLoginByEmailDto
@@ -25,6 +28,14 @@ import { EmailService } from '@infra/email/email.service'
 import { RedisService } from '@core/redis/redis.service'
 import { BusinessException } from '@shared/custom-exception'
 import { LOGIN_REDIS_KEY, REGISTER_EMAIL_CODE_REDIS_KEY, REGISTER_REDIS_KEY, USER_RANDOM_PREFIX } from './constant'
+import { WechatMiniProgramService, type WechatSessionIdentity } from './wechat-mini-program.service'
+
+interface WechatUserProfile {
+    userName?: string
+    userAvatar?: string
+}
+
+const USER_AVATAR_UPLOAD_PREFIX = 'avatar'
 
 @Injectable()
 export class UserService {
@@ -58,7 +69,8 @@ export class UserService {
         private readonly ossService: OssService,
         private readonly emailService: EmailService,
         private readonly redisService: RedisService,
-        private readonly configService: ConfigService
+        private readonly configService: ConfigService,
+        private readonly wechatMiniProgramService: WechatMiniProgramService
     ) {}
 
     async userRegister(req: Request, userRegisterDto: UserRegisterDto) {
@@ -148,6 +160,17 @@ export class UserService {
                 userProfile: user.userProfile,
                 userRole: user.userRole
             } as LoginVoModel
+        })
+    }
+
+    async userLoginByWechat(req: Request, userLoginByWechatDto: UserLoginByWechatDto) {
+        const wechatIdentity = await this.wechatMiniProgramService.code2Session(userLoginByWechatDto.code)
+        const wechatProfile = this.normalizeWechatUserProfile(userLoginByWechatDto)
+        const identity = this.normalizeRateLimitValue(wechatIdentity.openid)
+
+        return await this.executeLoginAttempt(req, identity, async () => {
+            const user = await this.findOrCreateWechatUser(wechatIdentity, wechatProfile)
+            return this.buildLoginVo(user)
         })
     }
 
@@ -699,6 +722,114 @@ export class UserService {
         return count
     }
 
+    private async findOrCreateWechatUser(wechatIdentity: WechatSessionIdentity, wechatProfile: WechatUserProfile = {}) {
+        const userDelegate = this.prismaService.user as any
+        const existingUser = await userDelegate.findUnique({
+            where: {
+                wxOpenId: wechatIdentity.openid
+            }
+        })
+
+        if (existingUser) {
+            return await this.ensureWechatUserProfile(existingUser, wechatIdentity.unionid, wechatProfile)
+        }
+
+        if (wechatIdentity.unionid) {
+            const unionUser = await userDelegate.findUnique({
+                where: {
+                    wxUnionId: wechatIdentity.unionid
+                }
+            })
+
+            if (unionUser) {
+                const profileData = this.buildWechatProfileUpdateData(unionUser, undefined, wechatProfile)
+                return await userDelegate.update({
+                    where: {
+                        id: unionUser.id
+                    },
+                    data: {
+                        wxOpenId: wechatIdentity.openid,
+                        ...profileData
+                    }
+                })
+            }
+        }
+
+        return await userDelegate.create({
+            data: {
+                userAccount: this.buildWechatUserAccount(wechatIdentity.openid),
+                userPassword: await this.encryptPassword(randomUUID()),
+                userName: wechatProfile.userName || this.generateUsername(),
+                ...(wechatProfile.userAvatar ? { userAvatar: wechatProfile.userAvatar } : {}),
+                userRole: UserRole.USER,
+                wxOpenId: wechatIdentity.openid,
+                ...(wechatIdentity.unionid ? { wxUnionId: wechatIdentity.unionid } : {})
+            }
+        })
+    }
+
+    private async ensureWechatUserProfile(user: any, wxUnionId?: string, wechatProfile: WechatUserProfile = {}) {
+        const data = this.buildWechatProfileUpdateData(user, wxUnionId, wechatProfile)
+        if (Object.keys(data).length === 0) {
+            return user
+        }
+
+        return await (this.prismaService.user as any).update({
+            where: {
+                id: user.id
+            },
+            data
+        })
+    }
+
+    private buildWechatProfileUpdateData(user: any, wxUnionId?: string, wechatProfile: WechatUserProfile = {}) {
+        const data: any = {}
+
+        if (wxUnionId && !user.wxUnionId) {
+            data.wxUnionId = wxUnionId
+        }
+        if (wechatProfile.userName && this.shouldUseWechatProfileName(user.userName)) {
+            data.userName = wechatProfile.userName
+        }
+        if (wechatProfile.userAvatar && !user.userAvatar) {
+            data.userAvatar = wechatProfile.userAvatar
+        }
+
+        return data
+    }
+
+    private shouldUseWechatProfileName(userName?: string | null) {
+        return !userName || userName.startsWith(`${USER_RANDOM_PREFIX}_`)
+    }
+
+    private normalizeWechatUserProfile(userLoginByWechatDto: UserLoginByWechatDto) {
+        return {
+            userName: this.normalizeOptionalText(userLoginByWechatDto.userName),
+            userAvatar: this.normalizeOptionalText(userLoginByWechatDto.userAvatar)
+        }
+    }
+
+    private normalizeOptionalText(value?: string) {
+        const trimmed = value?.trim()
+        return trimmed || undefined
+    }
+
+    private buildWechatUserAccount(openid: string) {
+        return `wx_${openid}`
+    }
+
+    private buildLoginVo(user: any) {
+        return {
+            id: user.id,
+            userAccount: user.userAccount,
+            userEmail: user.userEmail,
+            userName: user.userName,
+            userAvatar: user.userAvatar,
+            userProfile: user.userProfile,
+            userRole: user.userRole
+        } as LoginVoModel
+    }
+
     private async encryptPassword(password: string) {
         const salt = await bcrypt.genSalt()
         return await bcrypt.hash(password, salt)
@@ -726,8 +857,13 @@ export class UserService {
         return true
     }
 
-    async uploadUserAvatar(file: Express.Multer.File, uploadAvatarDto: UploadAvatarDto) {
-        const { prefix } = uploadAvatarDto
+    async uploadUserAvatar(file: Express.Multer.File, uploadAvatarDto?: UploadAvatarDto) {
+        const prefix = uploadAvatarDto?.prefix || USER_AVATAR_UPLOAD_PREFIX
         return await this.ossService.uploadFile(file.originalname, file.buffer, prefix)
+    }
+
+    async uploadUserAvatarByUrl(uploadAvatarUrlDto: UploadAvatarUrlDto) {
+        const prefix = uploadAvatarUrlDto.prefix || USER_AVATAR_UPLOAD_PREFIX
+        return await this.ossService.uploadFile(uploadAvatarUrlDto.url, null, prefix)
     }
 }

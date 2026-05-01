@@ -159,7 +159,6 @@
             );
             animation: home-loading-rotate 1.3s linear infinite;
             mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #fff calc(100% - 7px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #fff calc(100% - 7px));
         }
 
         &::after {

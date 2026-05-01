@@ -20,6 +20,7 @@ export interface OssConfig {
     accessKeyId: string
     accessKeySecret: string
     bucket: string
+    secure: 0 | 1
 }
 
 export interface EmailConfig {

@@ -26,6 +26,24 @@ export class User {
     })
     userPassword: string
     /**
+     * WeChat mini program openid
+     */
+    @ApiProperty({
+        description: 'WeChat mini program openid',
+        example: 'o6_bmjrPTlm6_2sgVt7hMZOPfL2M',
+        required: false
+    })
+    wxOpenId?: string
+    /**
+     * WeChat unionid
+     */
+    @ApiProperty({
+        description: 'WeChat unionid',
+        example: 'o6_bmasdasdsad6_2sgVt7hMZOPfL',
+        required: false
+    })
+    wxUnionId?: string
+    /**
      * 用户名
      */
     @ApiProperty({

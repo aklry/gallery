@@ -45,7 +45,8 @@ export class OssService {
             region: config.region,
             accessKeyId: config.accessKeyId,
             accessKeySecret: config.accessKeySecret,
-            bucket: config.bucket
+            bucket: config.bucket,
+            secure: !!config.secure
         })
     }
 

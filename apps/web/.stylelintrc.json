@@ -22,6 +22,18 @@
                 "ignoreAtRules": ["tailwind", "apply", "layer", "config"]
             }
         ],
+        "unit-no-unknown": [
+            true,
+            {
+                "ignoreUnits": ["rpx"]
+            }
+        ],
+        "selector-type-no-unknown": [
+            true,
+            {
+                "ignoreTypes": ["page"]
+            }
+        ],
         "import-notation": "string",
         "selector-pseudo-class-no-unknown": [
             true,
