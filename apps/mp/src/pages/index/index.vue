@@ -1,17 +1,12 @@
 <template>
     <view class="page">
-        <view v-if="isInitialLoading" class="state">
-            <view class="loading-grid">
-                <view class="loading-column">
-                    <view class="skeleton-card skeleton-card--large" />
-                    <view class="skeleton-card" />
-                </view>
-                <view class="loading-column">
-                    <view class="skeleton-card" />
-                    <view class="skeleton-card skeleton-card--large" />
-                </view>
+        <view v-if="isInitialLoading" class="state loading-state">
+            <view class="modern-loader">
+                <view class="loader-circle loader-circle--1"></view>
+                <view class="loader-circle loader-circle--2"></view>
+                <view class="loader-circle loader-circle--3"></view>
             </view>
-            <text class="state__text">正在加载图片...</text>
+            <text class="state__text">正在发现美图...</text>
         </view>
 
         <view v-else-if="!hasPictures" class="state empty-state">
@@ -63,6 +58,25 @@
                                 #{{ tag }}
                             </text>
                         </view>
+                        <view class="picture-card__actions">
+                            <view class="action-btn" @tap.stop="handleLike(item.picture)">
+                                <image
+                                    class="action-icon"
+                                    :src="isLiked(item.picture.id) ? heartFilledIcon : heartIcon"
+                                />
+                                <text class="action-count">{{ getLikeCount(item.picture) || '点赞' }}</text>
+                            </view>
+                            <view class="action-btn" @tap.stop="handleFavorite(item.picture)">
+                                <image
+                                    class="action-icon"
+                                    :src="isCollected(item.picture.id) ? bookmarkFilledIcon : bookmarkIcon"
+                                />
+                                <text class="action-count">{{ getCollectionCount(item.picture) || '收藏' }}</text>
+                            </view>
+                            <view class="action-btn" @tap.stop="handleDownload(item.picture)">
+                                <image class="action-icon" :src="downloadIcon" />
+                            </view>
+                        </view>
                     </view>
                 </view>
             </view>
@@ -78,6 +92,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
 import { recommendPictures } from '@/api/picture'
+import { likePicture, favoritePicture, recordPictureDownload } from '@/api/interaction'
 import type { PictureItem } from '@/api/types'
 import { appendWaterfallItems, type WaterfallColumns } from './waterfall'
 
@@ -88,8 +103,30 @@ const columns = ref<WaterfallColumns>(createEmptyColumns())
 const currentPage = ref(1)
 const total = ref<number | null>(null)
 const loading = ref(false)
+const isFirstLoad = ref(true)
 const loadError = ref('')
 const loadedImages = ref<Record<string, boolean>>({})
+
+const likedPictureIds = ref<Set<string>>(new Set())
+const collectedPictureIds = ref<Set<string>>(new Set())
+const localLikeCounts = ref<Record<string, number>>({})
+const localCollectionCounts = ref<Record<string, number>>({})
+
+const heartIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
+const heartFilledIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#F43F5E" stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
+const bookmarkIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
+const bookmarkFilledIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#10B981" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
+const downloadIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`
+
+function buildDataUri(svg: string) {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+const heartIcon = buildDataUri(heartIconSvg)
+const heartFilledIcon = buildDataUri(heartFilledIconSvg)
+const bookmarkIcon = buildDataUri(bookmarkIconSvg)
+const bookmarkFilledIcon = buildDataUri(bookmarkFilledIconSvg)
+const downloadIcon = buildDataUri(downloadIconSvg)
 
 function onImageLoad(id: string | number) {
     loadedImages.value[String(id)] = true
@@ -102,7 +139,7 @@ function isImageLoaded(id: string | number) {
 const loadedCount = computed(() => columns.value.reduce((count, column) => count + column.length, 0))
 const hasPictures = computed(() => loadedCount.value > 0)
 const hasMore = computed(() => total.value === null || loadedCount.value < total.value)
-const isInitialLoading = computed(() => loading.value && !hasPictures.value)
+const isInitialLoading = computed(() => isFirstLoad.value || (loading.value && !hasPictures.value))
 const footerText = computed(() => {
     if (loading.value) return '正在加载更多...'
     if (loadError.value) return '加载失败，点击重试'
@@ -142,6 +179,9 @@ async function loadPictures(reset = false) {
         }
     } finally {
         loading.value = false
+        if (isFirstLoad.value) {
+            isFirstLoad.value = false
+        }
     }
 }
 
@@ -185,6 +225,111 @@ function previewPicture(picture: PictureItem) {
     })
 }
 
+function getLikeCount(picture: PictureItem) {
+    return localLikeCounts.value[picture.id] ?? picture.likeNumber ?? 0
+}
+
+function getCollectionCount(picture: PictureItem) {
+    return localCollectionCounts.value[picture.id] ?? picture.collectionNumber ?? 0
+}
+
+function isLiked(pictureId: string) {
+    return likedPictureIds.value.has(pictureId)
+}
+
+function isCollected(pictureId: string) {
+    return collectedPictureIds.value.has(pictureId)
+}
+
+async function handleLike(picture: PictureItem) {
+    const pictureId = picture.id
+    const currentlyLiked = isLiked(pictureId)
+    const newStatus = currentlyLiked ? 'CANCELLED' : 'ACTIVE'
+
+    if (currentlyLiked) {
+        likedPictureIds.value.delete(pictureId)
+        localLikeCounts.value[pictureId] = Math.max(0, getLikeCount(picture) - 1)
+    } else {
+        likedPictureIds.value.add(pictureId)
+        localLikeCounts.value[pictureId] = getLikeCount(picture) + 1
+    }
+
+    try {
+        await likePicture({ pictureId, status: newStatus })
+    } catch (error) {
+        if (currentlyLiked) {
+            likedPictureIds.value.add(pictureId)
+            localLikeCounts.value[pictureId] = getLikeCount(picture) + 1
+        } else {
+            likedPictureIds.value.delete(pictureId)
+            localLikeCounts.value[pictureId] = Math.max(0, getLikeCount(picture) - 1)
+        }
+        uni.showToast({ title: '操作失败', icon: 'none' })
+    }
+}
+
+async function handleFavorite(picture: PictureItem) {
+    const pictureId = picture.id
+    const currentlyCollected = isCollected(pictureId)
+    const newStatus = currentlyCollected ? 'CANCELLED' : 'ACTIVE'
+
+    if (currentlyCollected) {
+        collectedPictureIds.value.delete(pictureId)
+        localCollectionCounts.value[pictureId] = Math.max(0, getCollectionCount(picture) - 1)
+    } else {
+        collectedPictureIds.value.add(pictureId)
+        localCollectionCounts.value[pictureId] = getCollectionCount(picture) + 1
+    }
+
+    try {
+        await favoritePicture({ pictureId, status: newStatus })
+    } catch (error) {
+        if (currentlyCollected) {
+            collectedPictureIds.value.add(pictureId)
+            localCollectionCounts.value[pictureId] = getCollectionCount(picture) + 1
+        } else {
+            collectedPictureIds.value.delete(pictureId)
+            localCollectionCounts.value[pictureId] = Math.max(0, getCollectionCount(picture) - 1)
+        }
+        uni.showToast({ title: '操作失败', icon: 'none' })
+    }
+}
+
+async function handleDownload(picture: PictureItem) {
+    const url = picture.url || picture.thumbnailUrl
+    if (!url) {
+        uni.showToast({ title: '图片地址不存在', icon: 'none' })
+        return
+    }
+
+    uni.showLoading({ title: '下载中...' })
+    uni.downloadFile({
+        url,
+        success: res => {
+            if (res.statusCode === 200) {
+                uni.saveImageToPhotosAlbum({
+                    filePath: res.tempFilePath,
+                    success: () => {
+                        uni.showToast({ title: '已保存到相册', icon: 'success' })
+                        recordPictureDownload(picture.id).catch(() => {})
+                    },
+                    fail: () => {
+                        uni.showToast({ title: '保存失败，请检查权限', icon: 'none' })
+                    }
+                })
+            } else {
+                uni.showToast({ title: '下载失败', icon: 'none' })
+            }
+        },
+        fail: () => {
+            uni.showToast({ title: '下载失败', icon: 'none' })
+        },
+        complete: () => {
+            uni.hideLoading()
+        }
+    })
+}
+
 function getErrorMessage(error: unknown) {
     if (error instanceof Error && error.message) return error.message
     return '图片加载失败，请稍后重试'
@@ -199,244 +344,6 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-page {
-    min-height: 100%;
-    background: #f7f9fa;
-}
-
-.page {
-    min-height: 100vh;
-    box-sizing: border-box;
-    padding: 24rpx 20rpx 36rpx;
-}
-
-.waterfall {
-    display: flex;
-    align-items: flex-start;
-}
-
-.waterfall__column {
-    flex: 1;
-    min-width: 0;
-}
-
-.waterfall__column + .waterfall__column {
-    margin-left: 20rpx;
-}
-
-.picture-card {
-    position: relative;
-    margin-bottom: 20rpx;
-    overflow: hidden;
-    border-radius: 24rpx;
-    background: #fff;
-    box-shadow:
-        0 4rpx 16rpx rgb(0 0 0 / 4%),
-        0 8rpx 32rpx rgb(0 0 0 / 4%);
-    transition:
-        transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-        box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border: 1rpx solid rgb(0 0 0 / 2%);
-}
-
-.picture-card:active {
-    transform: scale(0.98);
-    box-shadow: 0 2rpx 8rpx rgb(0 0 0 / 4%);
-}
-
-.picture-card__image-wrapper {
-    position: relative;
-    width: 100%;
-    background: #f0f2f5;
-    overflow: hidden;
-}
-
-.picture-card__image {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    z-index: 0;
-}
-
-.picture-card__image-placeholder {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, #f1f5f9 0%, #e5e7eb 100%);
-    pointer-events: none;
-}
-
-.picture-card__body {
-    padding: 20rpx 20rpx 24rpx;
-    background: linear-gradient(to bottom, #fff, #fafafa);
-}
-
-.picture-card__title {
-    display: -webkit-box;
-    overflow: hidden;
-    color: #111827;
-    font-size: 28rpx;
-    font-weight: 600;
-    line-height: 40rpx;
-    word-break: break-all;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-}
-
-.picture-card__desc {
-    display: -webkit-box;
-    margin-top: 10rpx;
-    overflow: hidden;
-    color: #4b5563;
-    font-size: 24rpx;
-    line-height: 36rpx;
-    word-break: break-all;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-}
-
-.picture-card__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-top: 16rpx;
-    gap: 16rpx;
-}
-
-.picture-card__meta-item {
-    color: #9ca3af;
-    font-size: 22rpx;
-    line-height: 30rpx;
-    font-weight: 500;
-}
-
-.picture-card__tags {
-    display: flex;
-    flex-wrap: wrap;
-    margin-top: 12rpx;
-    gap: 12rpx;
-}
-
-.picture-card__tag {
-    max-width: 100%;
-    padding: 6rpx 14rpx;
-    overflow: hidden;
-    border-radius: 12rpx;
-    background: rgb(16 185 129 / 8%);
-    color: #059669;
-    font-size: 22rpx;
-    font-weight: 500;
-    line-height: 28rpx;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border: 1rpx solid rgb(16 185 129 / 10%);
-}
-
-.state {
-    min-height: 70vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.state__text {
-    margin-top: 24rpx;
-    color: #687386;
-    font-size: 26rpx;
-}
-
-.loading-grid {
-    width: 100%;
-    display: flex;
-    align-items: flex-start;
-}
-
-.loading-column {
-    flex: 1;
-}
-
-.loading-column + .loading-column {
-    margin-left: 20rpx;
-}
-
-.skeleton-card {
-    height: 360rpx;
-    margin-bottom: 20rpx;
-    border-radius: 24rpx;
-    background: #f0f2f5;
-    animation: pulse 1.5s infinite ease-in-out;
-}
-
-.skeleton-card--large {
-    height: 480rpx;
-}
-
-@keyframes pulse {
-    0% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.5;
-    }
-
-    100% {
-        opacity: 1;
-    }
-}
-
-.empty-state {
-    padding: 0 48rpx;
-    text-align: center;
-}
-
-.empty-state__title {
-    color: #111827;
-    font-size: 32rpx;
-    font-weight: 600;
-    line-height: 44rpx;
-}
-
-.empty-state__desc {
-    margin-top: 12rpx;
-    color: #6b7280;
-    font-size: 26rpx;
-    line-height: 38rpx;
-}
-
-.retry-button {
-    margin-top: 32rpx;
-    padding: 16rpx 40rpx;
-    border-radius: 40rpx;
-    background: linear-gradient(135deg, #10b981, #059669);
-    color: #fff;
-    font-size: 28rpx;
-    font-weight: 600;
-    line-height: 40rpx;
-    box-shadow: 0 8rpx 16rpx rgb(16 185 129 / 20%);
-    transition:
-        transform 0.2s,
-        box-shadow 0.2s;
-}
-
-.retry-button:active {
-    transform: scale(0.96);
-    box-shadow: 0 4rpx 8rpx rgb(16 185 129 / 15%);
-}
-
-.footer-state {
-    padding: 32rpx 0 16rpx;
-    color: #9ca3af;
-    font-size: 24rpx;
-    line-height: 34rpx;
-    text-align: center;
-}
+<style lang="scss" scoped>
+@import './index';
 </style>

@@ -169,8 +169,6 @@ declare namespace API {
     type CreatePictureCollectionDto = {
         /** 图片id */
         pictureId: string
-        /** 用户id */
-        userId: string
         /** 收藏状态 */
         status: 'ACTIVE' | 'CANCELLED'
     }
@@ -183,8 +181,6 @@ declare namespace API {
     type CreatePictureLikeDto = {
         /** 图片id */
         pictureId: string
-        /** 用户id */
-        userId: string
         /** 点赞状态 */
         status: 'ACTIVE' | 'CANCELLED'
     }

@@ -9,10 +9,6 @@ export class UpdatePictureCollectionDto {
     status: UserActionStatus
     @IsNotEmpty()
     @IsString()
-    @ApiProperty({ description: '用户id', required: true })
-    userId: string
-    @IsNotEmpty()
-    @IsString()
     @ApiProperty({ description: '图片id', required: true })
     pictureId: string
 }

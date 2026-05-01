@@ -9,11 +9,6 @@ export class CreatePictureCollectionDto {
     pictureId: string
 
     @IsNotEmpty()
-    @IsString()
-    @ApiProperty({ description: '用户id', required: true })
-    userId: string
-
-    @IsNotEmpty()
     @IsEnum(UserActionStatus)
     @ApiProperty({ description: '收藏状态', required: true, enum: UserActionStatus })
     status: UserActionStatus

@@ -24,13 +24,13 @@
 
             <!-- 数据统计 -->
             <view class="stats-container">
-                <view class="stat-item" hover-class="stat-item--hover">
-                    <text class="stat-value">0</text>
+                <view class="stat-item" hover-class="stat-item--hover" @tap="handleActionTabChange('collections')">
+                    <text class="stat-value">{{ actionStats.collectionCount }}</text>
                     <text class="stat-label">我的收藏</text>
                 </view>
                 <view class="stat-divider"></view>
-                <view class="stat-item" hover-class="stat-item--hover">
-                    <text class="stat-value">0</text>
+                <view class="stat-item" hover-class="stat-item--hover" @tap="handleActionTabChange('likes')">
+                    <text class="stat-value">{{ actionStats.likeCount }}</text>
                     <text class="stat-label">我的点赞</text>
                 </view>
                 <view class="stat-divider"></view>
@@ -43,14 +43,14 @@
 
         <!-- 功能菜单区 1 -->
         <view class="menu-group">
-            <view class="menu-item" hover-class="menu-item--hover">
+            <view class="menu-item" hover-class="menu-item--hover" @tap="handleActionTabChange('collections')">
                 <view class="menu-icon-wrapper bg-green">
                     <image class="menu-icon" :src="bookmarkIcon" />
                 </view>
                 <text class="menu-text">我的收藏</text>
                 <image class="menu-arrow" :src="arrowIcon" />
             </view>
-            <view class="menu-item" hover-class="menu-item--hover">
+            <view class="menu-item" hover-class="menu-item--hover" @tap="handleActionTabChange('likes')">
                 <view class="menu-icon-wrapper bg-rose">
                     <image class="menu-icon" :src="heartIcon" />
                 </view>
@@ -134,13 +134,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { listPictures } from '@/api/picture'
 import { editUser, getLoginUser, logout, uploadUserAvatarFromSource } from '@/api/user'
 import type { UserInfo } from '@/api/types'
 import { AUTH_EXPIRED_EVENT } from '@/constants/api'
 import { clearStoredCookie, RequestError } from '@/services/request'
 import { loginWithWechat } from '@/services/auth/wechat-login'
+import { buildActionListUrl, type ActionTabKey } from './action-list'
 
 // 将 SVG 转换为 Data URI
 function buildDataUri(svg: string) {
@@ -183,6 +185,11 @@ const logoutLoading = ref(false)
 const profileCompletionLoading = ref(false)
 const wechatNickname = ref('')
 const wechatAvatar = ref('')
+const actionStats = reactive({
+    likeCount: 0,
+    collectionCount: 0,
+    loading: false
+})
 
 const isLoggedIn = computed(() => Boolean(loginUser.value?.id))
 const displayAvatar = computed(() => wechatAvatar.value || loginUser.value?.userAvatar || defaultAvatar)
@@ -210,6 +217,12 @@ function handleOpenProfileModal() {
     isProfileModalDismissed.value = false
 }
 
+function resetActionData() {
+    actionStats.likeCount = 0
+    actionStats.collectionCount = 0
+    actionStats.loading = false
+}
+
 function isGeneratedWechatName(name?: string) {
     const normalizedName = name?.trim()
     return !normalizedName || normalizedName === '微信用户' || /^Inker_\d+$/.test(normalizedName)
@@ -219,6 +232,7 @@ function clearLoginUser() {
     loginUser.value = null
     wechatNickname.value = ''
     wechatAvatar.value = ''
+    resetActionData()
 }
 
 async function refreshLoginUser() {
@@ -232,6 +246,57 @@ async function refreshLoginUser() {
     } finally {
         userLoading.value = false
     }
+}
+
+async function ensureLoggedInForActions() {
+    if (isLoggedIn.value) return true
+
+    await handleSilentLogin()
+    return isLoggedIn.value
+}
+
+async function fetchActionStats() {
+    if (!isLoggedIn.value || actionStats.loading) return
+
+    actionStats.loading = true
+    try {
+        const [likePage, collectionPage] = await Promise.all([
+            listPictures({
+                current: '1',
+                pageSize: '1',
+                queryMyLike: true
+            }),
+            listPictures({
+                current: '1',
+                pageSize: '1',
+                queryMyCollection: true
+            })
+        ])
+        actionStats.likeCount = Number(likePage.total || 0)
+        actionStats.collectionCount = Number(collectionPage.total || 0)
+    } catch (error) {
+        showActionError(error, '获取个人数据失败')
+    } finally {
+        actionStats.loading = false
+    }
+}
+
+async function refreshActionData() {
+    if (!isLoggedIn.value) {
+        resetActionData()
+        return
+    }
+
+    await fetchActionStats()
+}
+
+async function handleActionTabChange(tab: ActionTabKey) {
+    const ready = await ensureLoggedInForActions()
+    if (!ready) return
+
+    uni.navigateTo({
+        url: buildActionListUrl(tab)
+    })
 }
 
 interface ChooseAvatarEvent {
@@ -250,6 +315,8 @@ async function handleSilentLogin() {
     loginLoading.value = true
     try {
         loginUser.value = await loginWithWechat()
+        resetActionData()
+        await refreshActionData()
         uni.showToast({
             title: '登录成功',
             icon: 'success'
@@ -340,13 +407,27 @@ function showAuthError(error: unknown) {
     })
 }
 
-function getErrorMessage(error: unknown) {
+function showActionError(error: unknown, fallbackMessage: string) {
+    if (error instanceof RequestError) return
+
+    uni.showToast({
+        title: getErrorMessage(error, fallbackMessage),
+        icon: 'none'
+    })
+}
+
+function getErrorMessage(error: unknown, fallbackMessage = '微信登录失败，请稍后重试') {
     if (error instanceof Error && error.message) return error.message
-    return '微信登录失败，请稍后重试'
+    return fallbackMessage
 }
 
 function handleAuthExpired() {
     clearLoginUser()
+}
+
+async function refreshUserPage() {
+    await refreshLoginUser()
+    await refreshActionData()
 }
 
 onLoad(() => {
@@ -354,7 +435,7 @@ onLoad(() => {
 })
 
 onShow(() => {
-    void refreshLoginUser()
+    void refreshUserPage()
 })
 
 onUnload(() => {
@@ -362,394 +443,6 @@ onUnload(() => {
 })
 </script>
 
-<style>
-page {
-    min-height: 100%;
-    background: #f7f9fa;
-}
-
-.page {
-    min-height: 100vh;
-    box-sizing: border-box;
-    padding: 32rpx 24rpx;
-}
-
-/* 用户卡片 */
-.profile-card {
-    background: #fff;
-    border-radius: 32rpx;
-    padding: 40rpx 32rpx 32rpx;
-    box-shadow:
-        0 4rpx 16rpx rgb(0 0 0 / 4%),
-        0 8rpx 32rpx rgb(0 0 0 / 2%);
-    margin-bottom: 32rpx;
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
-    border: 1rpx solid rgb(0 0 0 / 2%);
-}
-
-.profile-card--hover {
-    transform: scale(0.98);
-    box-shadow: 0 2rpx 8rpx rgb(0 0 0 / 4%);
-}
-
-.profile-header {
-    display: flex;
-    align-items: center;
-    margin-bottom: 48rpx;
-}
-
-.avatar {
-    width: 128rpx;
-    height: 128rpx;
-    flex: 0 0 128rpx;
-    border-radius: 50%;
-    background: #ecfdf5;
-    margin-right: 32rpx;
-    border: 4rpx solid #fff;
-    box-shadow: 0 4rpx 16rpx rgb(16 185 129 / 15%);
-}
-
-.user-info {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-
-.username-wrapper {
-    display: flex;
-    align-items: center;
-    margin-bottom: 12rpx;
-}
-
-.username {
-    font-size: 40rpx;
-    font-weight: 700;
-    color: #111827;
-}
-
-.incomplete-badge {
-    margin-left: 16rpx;
-    padding: 6rpx 16rpx;
-    background: rgb(245 158 11 / 10%);
-    color: #f59e0b;
-    font-size: 22rpx;
-    font-weight: 600;
-    border-radius: 100rpx;
-    border: 1rpx solid rgb(245 158 11 / 20%);
-}
-
-.user-desc {
-    font-size: 26rpx;
-    color: #6b7280;
-}
-
-.login-register-text {
-    align-self: flex-start;
-    font-size: 34rpx;
-    font-weight: 700;
-    color: #059669;
-    line-height: 48rpx;
-}
-
-/* 资料补全弹窗 */
-.profile-modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 40%);
-    backdrop-filter: blur(8px);
-    z-index: 999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    animation: fade-in 0.3s ease;
-}
-
-.profile-modal-card {
-    width: 620rpx;
-    background: #fff;
-    border-radius: 40rpx;
-    padding: 48rpx;
-    box-sizing: border-box;
-    box-shadow: 0 20rpx 40rpx rgb(0 0 0 / 10%);
-    animation: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.pm-header {
-    text-align: center;
-    margin-bottom: 48rpx;
-}
-
-.pm-title {
-    display: block;
-    font-size: 36rpx;
-    font-weight: 700;
-    color: #111827;
-    margin-bottom: 12rpx;
-}
-
-.pm-subtitle {
-    display: block;
-    font-size: 26rpx;
-    color: #6b7280;
-}
-
-.pm-body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 48rpx;
-}
-
-.pm-avatar-btn {
-    position: relative;
-    width: 160rpx;
-    height: 160rpx;
-    padding: 0;
-    margin: 0 0 40rpx;
-    background: transparent;
-    border-radius: 50%;
-    box-shadow: 0 8rpx 24rpx rgb(16 185 129 / 15%);
-}
-
-.pm-avatar-btn::after {
-    border: 0;
-}
-
-.pm-avatar-img {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: #ecfdf5;
-}
-
-.pm-avatar-edit {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 48rpx;
-    height: 48rpx;
-    background: #10b981;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 4rpx solid #fff;
-}
-
-.camera-icon {
-    width: 24rpx;
-    height: 24rpx;
-}
-
-.pm-input-group {
-    width: 100%;
-    height: 96rpx;
-    background: #f3f4f6;
-    border-radius: 24rpx;
-    display: flex;
-    align-items: center;
-    padding: 0 32rpx;
-    box-sizing: border-box;
-}
-
-.pm-input-label {
-    font-size: 30rpx;
-    color: #374151;
-    font-weight: 600;
-    margin-right: 24rpx;
-}
-
-.pm-nickname-input {
-    flex: 1;
-    height: 100%;
-    font-size: 30rpx;
-    color: #111827;
-}
-
-.pm-input-placeholder {
-    color: #9ca3af;
-}
-
-.pm-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 24rpx;
-}
-
-.pm-btn-cancel,
-.pm-btn-confirm {
-    flex: 1;
-    height: 88rpx;
-    margin: 0;
-    border-radius: 24rpx;
-    font-size: 30rpx;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.pm-btn-cancel::after,
-.pm-btn-confirm::after {
-    border: 0;
-}
-
-.pm-btn-cancel {
-    background: #f3f4f6;
-    color: #4b5563;
-}
-
-.pm-btn-confirm {
-    background: #10b981;
-    color: #fff;
-    box-shadow: 0 8rpx 16rpx rgb(16 185 129 / 20%);
-}
-
-.pm-btn-confirm[disabled] {
-    background: #9ca3af;
-    box-shadow: none;
-}
-@keyframes fade-in {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes slide-up {
-    from {
-        transform: translateY(40rpx);
-        opacity: 0;
-    }
-
-    to {
-        transform: translateY(0);
-        opacity: 1;
-    }
-}
-
-/* 统计数据 */
-.stats-container {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: #f9fafb;
-    border-radius: 24rpx;
-    padding: 24rpx 0;
-}
-
-.stat-item {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transition: opacity 0.2s;
-}
-
-.stat-item--hover {
-    opacity: 0.7;
-}
-
-.stat-value {
-    font-size: 36rpx;
-    font-weight: 700;
-    color: #111827;
-    margin-bottom: 8rpx;
-}
-
-.stat-label {
-    font-size: 24rpx;
-    color: #6b7280;
-}
-
-.stat-divider {
-    width: 2rpx;
-    height: 48rpx;
-    background: #e5e7eb;
-}
-
-/* 菜单项 */
-.menu-group {
-    background: #fff;
-    border-radius: 32rpx;
-    padding: 8rpx 32rpx;
-    margin-bottom: 24rpx;
-    box-shadow: 0 4rpx 16rpx rgb(0 0 0 / 2%);
-    border: 1rpx solid rgb(0 0 0 / 2%);
-}
-
-.menu-item {
-    display: flex;
-    align-items: center;
-    padding: 24rpx 0;
-    position: relative;
-    transition: opacity 0.2s;
-}
-
-.menu-item:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 88rpx;
-    right: 0;
-    height: 1rpx;
-    background: #f3f4f6;
-}
-
-.menu-item--hover {
-    opacity: 0.6;
-}
-
-.menu-icon-wrapper {
-    width: 64rpx;
-    height: 64rpx;
-    border-radius: 16rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-right: 24rpx;
-}
-
-.menu-icon {
-    width: 36rpx;
-    height: 36rpx;
-}
-
-.bg-green {
-    background: rgb(16 185 129 / 10%);
-}
-
-.bg-rose {
-    background: rgb(244 63 94 / 10%);
-}
-
-.bg-blue {
-    background: rgb(59 130 246 / 10%);
-}
-
-.bg-violet {
-    background: rgb(139 92 246 / 10%);
-}
-
-.bg-gray {
-    background: rgb(107 114 128 / 10%);
-}
-
-.menu-text {
-    flex: 1;
-    font-size: 30rpx;
-    font-weight: 500;
-    color: #1f2937;
-}
-
-.menu-arrow {
-    width: 32rpx;
-    height: 32rpx;
-    opacity: 0.6;
-}
+<style lang="scss" scoped>
+@import 'index';
 </style>

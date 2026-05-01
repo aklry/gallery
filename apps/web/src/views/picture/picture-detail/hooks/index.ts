@@ -177,7 +177,6 @@ const usePictureDetail = (id: string) => {
         try {
             const res = await pictureCollectionControllerFavoritePictureCollectionV1({
                 pictureId,
-                userId,
                 status: picture.value?.isCollect ? 'CANCELLED' : 'ACTIVE'
             })
             if (res.code !== 1) {
@@ -203,7 +202,6 @@ const usePictureDetail = (id: string) => {
         try {
             const res = await pictureLikeControllerLikePictureV1({
                 pictureId: picture.value.id,
-                userId: userStore.loginUser.id,
                 status: picture.value?.isLike ? 'CANCELLED' : 'ACTIVE'
             })
             if (res.code !== 1) {

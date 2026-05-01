@@ -189,12 +189,10 @@ const useUserCenter = () => {
                 activeTab.value === 'likes'
                     ? await pictureLikeControllerLikePictureV1({
                           pictureId,
-                          userId: userInfo.value.id,
                           status: 'CANCELLED'
                       })
                     : await pictureCollectionControllerFavoritePictureCollectionV1({
                           pictureId,
-                          userId: userInfo.value.id,
                           status: 'CANCELLED'
                       })
             if (res.code !== 1) {
