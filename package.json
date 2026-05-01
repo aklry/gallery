@@ -11,7 +11,8 @@
     "scripts": {
         "dev:client": "pnpm -F @cloud-gallery/web dev",
         "dev:server": "pnpm -C server start:dev",
-        "dev:mp": "concurrently \"pnpm -F @cloud-gallery/mp dev:mp-weixin\" \"pnpm -C server start:dev\"",
+        "dev:mp-all": "concurrently \"pnpm -F @cloud-gallery/mp dev:mp-weixin\" \"pnpm -C server start:dev\"",
+        "dev:mp": "pnpm -F @cloud-gallery/mp dev:mp-weixin",
         "dev": "concurrently \"pnpm -F @cloud-gallery/web dev\" \"pnpm -C server start:dev\"",
         "prepare": "husky",
         "in": "pnpm i -r",

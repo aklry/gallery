@@ -88,6 +88,19 @@
             </view>
         </view>
 
+        <!-- 退出登录按钮 -->
+        <view v-if="isLoggedIn" class="logout-section">
+            <button
+                class="logout-btn"
+                hover-class="logout-btn--hover"
+                :loading="logoutLoading"
+                :disabled="authActionLoading || userLoading"
+                @tap="handleLogoutConfirm"
+            >
+                退出登录
+            </button>
+        </view>
+
         <!-- 资料补全弹窗 (现代模态框) -->
         <view v-if="showProfileCompletion" class="profile-modal-overlay">
             <view class="profile-modal-card">
@@ -396,6 +409,19 @@ async function handleLogout() {
     } finally {
         logoutLoading.value = false
     }
+}
+
+function handleLogoutConfirm() {
+    uni.showModal({
+        title: '退出登录',
+        content: '确定要退出登录吗？',
+        confirmColor: '#ef4444',
+        success: res => {
+            if (res.confirm) {
+                handleLogout()
+            }
+        }
+    })
 }
 
 function showAuthError(error: unknown) {
