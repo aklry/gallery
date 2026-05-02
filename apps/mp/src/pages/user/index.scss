@@ -388,6 +388,17 @@ page {
     opacity: 0.6;
 }
 
+.menu-right {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+}
+
+.menu-version {
+    color: #9ca3af;
+    font-size: 26rpx;
+}
+
 /* 退出登录 */
 .logout-section {
     margin-top: 48rpx;

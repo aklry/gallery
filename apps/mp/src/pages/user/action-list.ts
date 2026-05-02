@@ -3,9 +3,14 @@ import type { PageResult, PictureItem, QueryPictureParams } from '../../api/type
 export const ACTION_PAGE_SIZE = 6
 export const ACTION_LIST_PAGE_PATH = '/pages/user/action-list'
 
-export type ActionTabKey = 'likes' | 'collections'
+export type ActionTabKey = 'likes' | 'collections' | 'views'
+export type RemoteActionTabKey = Exclude<ActionTabKey, 'views'>
 
 export function isActionTabKey(value: unknown): value is ActionTabKey {
+    return value === 'likes' || value === 'collections' || value === 'views'
+}
+
+export function isRemoteActionTabKey(value: ActionTabKey): value is RemoteActionTabKey {
     return value === 'likes' || value === 'collections'
 }
 
@@ -50,7 +55,7 @@ export function createActionTabState(): ActionTabState {
     }
 }
 
-export function createActionQuery(tab: ActionTabKey, state: ActionTabState): QueryPictureParams {
+export function createActionQuery(tab: RemoteActionTabKey, state: ActionTabState): QueryPictureParams {
     return {
         current: String(state.current),
         pageSize: String(state.pageSize),
@@ -92,14 +97,27 @@ export function getActionCopy(tab: ActionTabKey): ActionCopy {
         }
     }
 
+    if (tab === 'collections') {
+        return {
+            title: '我的收藏',
+            description: '按最近收藏时间展示你留存的灵感',
+            emptyTitle: '还没有收藏过作品',
+            emptyDescription: '收藏想反复查看的图片，它们会集中保存在这里',
+            loadErrorText: '获取收藏列表失败',
+            removeText: '取消收藏',
+            removeSuccessText: '已取消收藏',
+            removeErrorText: '取消收藏失败'
+        }
+    }
+
     return {
-        title: '我的收藏',
-        description: '按最近收藏时间展示你留存的灵感',
-        emptyTitle: '还没有收藏过作品',
-        emptyDescription: '收藏想反复查看的图片，它们会集中保存在这里',
-        loadErrorText: '获取收藏列表失败',
-        removeText: '取消收藏',
-        removeSuccessText: '已取消收藏',
-        removeErrorText: '取消收藏失败'
+        title: '浏览历史',
+        description: '按最近浏览时间展示你的图片足迹',
+        emptyTitle: '还没有浏览足迹',
+        emptyDescription: '查看图片详情后，作品会保存在这里',
+        loadErrorText: '获取浏览历史失败',
+        removeText: '移除记录',
+        removeSuccessText: '已移除记录',
+        removeErrorText: '移除记录失败'
     }
 }

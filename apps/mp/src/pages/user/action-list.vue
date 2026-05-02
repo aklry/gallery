@@ -13,77 +13,84 @@
 
             <view class="tabs">
                 <view
+                    v-for="tabKey in tabKeys"
+                    :key="tabKey"
                     class="tab"
-                    :class="{ 'tab--active': activeActionTab === 'likes' }"
-                    @tap="handleActionTabChange('likes')"
+                    :class="{ 'tab--active': activeActionTab === tabKey }"
+                    @tap="handleActionTabChange(tabKey)"
                 >
-                    我的点赞
+                    {{ getActionCopy(tabKey).title }}
                 </view>
-                <view
-                    class="tab"
-                    :class="{ 'tab--active': activeActionTab === 'collections' }"
-                    @tap="handleActionTabChange('collections')"
-                >
-                    我的收藏
-                </view>
+                <view class="tab-indicator" :style="{ transform: `translateX(${activeTabIndex * 100}%)` }"></view>
             </view>
         </view>
 
-        <view v-if="currentActionState.loading && !currentActionState.initialized" class="state">
-            <text class="state__title">正在加载...</text>
-        </view>
-        <view v-else-if="currentActionState.error && !currentActionState.initialized" class="state">
-            <text class="state__title">加载失败</text>
-            <text class="state__desc">{{ currentActionState.error }}</text>
-            <view class="state__button" @tap="handleRefreshActionList">重新加载</view>
-        </view>
-        <view v-else-if="!currentActionState.list.length" class="state">
-            <text class="state__title">{{ currentActionCopy.emptyTitle }}</text>
-            <text class="state__desc">{{ currentActionCopy.emptyDescription }}</text>
-        </view>
-        <view v-else class="list">
-            <view
-                v-for="picture in currentActionState.list"
-                :key="picture.id"
-                class="card"
-                hover-class="card--hover"
-                @tap="previewActionPicture(picture)"
-            >
-                <image class="card__image" :src="getImageUrl(picture)" mode="aspectFill" lazy-load />
-                <view class="card__content">
-                    <text class="card__title">{{ getPictureTitle(picture) }}</text>
-                    <text v-if="picture.introduction" class="card__desc">
-                        {{ picture.introduction }}
-                    </text>
-                    <view class="card__meta">
-                        <text v-if="picture.category" class="card__pill">{{ picture.category }}</text>
-                        <text class="card__count">{{ formatCount(picture.likeNumber) }} 点赞</text>
-                        <text class="card__count">{{ formatCount(picture.collectionNumber) }} 收藏</text>
+        <swiper class="action-swiper" :current="activeTabIndex" @change="handleSwiperChange">
+            <swiper-item v-for="tabKey in tabKeys" :key="tabKey">
+                <scroll-view class="action-scroll" scroll-y @scrolltolower="handleReachBottom(tabKey)">
+                    <view v-if="actionTabs[tabKey].loading && !actionTabs[tabKey].initialized" class="state">
+                        <text class="state__title">正在加载...</text>
                     </view>
-                </view>
-                <view
-                    class="card__remove"
-                    :class="{ 'card__remove--loading': isRemovingAction(picture.id) }"
-                    @tap.stop="handleRemoveAction(picture.id)"
-                >
-                    {{ isRemovingAction(picture.id) ? '处理中' : currentActionCopy.removeText }}
-                </view>
-            </view>
+                    <view v-else-if="actionTabs[tabKey].error && !actionTabs[tabKey].initialized" class="state">
+                        <text class="state__title">加载失败</text>
+                        <text class="state__desc">{{ actionTabs[tabKey].error }}</text>
+                        <view class="state__button" @tap="fetchActionList(tabKey, true)">重新加载</view>
+                    </view>
+                    <view v-else-if="!actionTabs[tabKey].list.length" class="state">
+                        <text class="state__title">{{ getActionCopy(tabKey).emptyTitle }}</text>
+                        <text class="state__desc">{{ getActionCopy(tabKey).emptyDescription }}</text>
+                    </view>
+                    <view v-else class="list">
+                        <view
+                            v-for="picture in actionTabs[tabKey].list"
+                            :key="picture.id"
+                            class="card"
+                            hover-class="card--hover"
+                            @tap="handlePictureCardTap(picture, tabKey)"
+                        >
+                            <image class="card__image" :src="getImageUrl(picture)" mode="aspectFill" lazy-load />
+                            <view class="card__content">
+                                <text class="card__title">{{ getPictureTitle(picture) }}</text>
+                                <text v-if="picture.introduction" class="card__desc">
+                                    {{ picture.introduction }}
+                                </text>
+                                <view class="card__meta">
+                                    <text v-if="picture.category" class="card__pill">{{ picture.category }}</text>
+                                    <text class="card__count">{{ formatCount(picture.likeNumber) }} 点赞</text>
+                                    <text class="card__count">{{ formatCount(picture.collectionNumber) }} 收藏</text>
+                                    <text class="card__count">{{ formatCount(picture.viewNumber) }} 浏览</text>
+                                    <text v-if="getViewedAtText(picture, tabKey)" class="card__count">
+                                        {{ getViewedAtText(picture, tabKey) }}
+                                    </text>
+                                </view>
+                            </view>
+                            <view
+                                class="card__remove"
+                                :class="{ 'card__remove--loading': isRemovingAction(picture.id) }"
+                                @tap.stop="handleRemoveAction(picture.id, tabKey)"
+                            >
+                                {{ isRemovingAction(picture.id) ? '处理中' : getActionCopy(tabKey).removeText }}
+                            </view>
+                        </view>
 
-            <view class="footer" hover-class="footer--hover" @tap="handleActionFooterTap">
-                {{ currentActionFooterText }}
-            </view>
-        </view>
+                        <view class="footer" hover-class="footer--hover" @tap="handleReachBottom(tabKey)">
+                            {{ getActionFooterText(actionTabs[tabKey]) }}
+                        </view>
+                    </view>
+                </scroll-view>
+            </swiper-item>
+        </swiper>
     </view>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { onLoad, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad } from '@dcloudio/uni-app'
 import { favoritePicture, likePicture } from '@/api/interaction'
 import { listPictures } from '@/api/picture'
 import { getLoginUser } from '@/api/user'
 import type { PictureItem, UserInfo } from '@/api/types'
+import { readBrowseHistory, removeBrowseHistoryItem, type BrowseHistoryItem } from '@/services/browse-history'
 import { RequestError } from '@/services/request'
 import {
     createActionQuery,
@@ -91,24 +98,27 @@ import {
     getActionCopy,
     getActionFooterText,
     hasActionMore,
+    isRemoteActionTabKey,
     normalizeActionPage,
     normalizeActionTabParam,
     type ActionTabKey,
     type ActionTabState
 } from './action-list'
 
+const tabKeys: ActionTabKey[] = ['likes', 'collections', 'views']
 const activeActionTab = ref<ActionTabKey>('likes')
+const activeTabIndex = computed(() => Math.max(0, tabKeys.indexOf(activeActionTab.value)))
+
 const actionTabs = reactive<Record<ActionTabKey, ActionTabState>>({
     likes: createActionTabState(),
-    collections: createActionTabState()
+    collections: createActionTabState(),
+    views: createActionTabState()
 })
 const loginUser = ref<UserInfo | null>(null)
 const userLoading = ref(false)
 const removingActionIds = ref<Record<string, boolean>>({})
 
-const currentActionState = computed(() => actionTabs[activeActionTab.value])
 const currentActionCopy = computed(() => getActionCopy(activeActionTab.value))
-const currentActionFooterText = computed(() => getActionFooterText(currentActionState.value))
 
 function updateNavigationTitle() {
     uni.setNavigationBarTitle({
@@ -151,9 +161,17 @@ async function fetchActionList(tab: ActionTabKey = activeActionTab.value, reset 
     state.loading = true
     state.error = ''
     try {
-        const page = normalizeActionPage(await listPictures(createActionQuery(tab, state)))
-        state.list = reset ? page.list : state.list.concat(page.list)
-        state.total = page.total
+        if (tab === 'views') {
+            const history = readBrowseHistory()
+            const skip = (state.current - 1) * state.pageSize
+            const pageList = history.slice(skip, skip + state.pageSize)
+            state.list = reset ? pageList : state.list.concat(pageList)
+            state.total = history.length
+        } else if (isRemoteActionTabKey(tab)) {
+            const page = normalizeActionPage(await listPictures(createActionQuery(tab, state)))
+            state.list = reset ? page.list : state.list.concat(page.list)
+            state.total = page.total
+        }
         state.current += 1
         state.initialized = true
     } catch (error) {
@@ -177,58 +195,67 @@ async function handleActionTabChange(tab: ActionTabKey) {
     }
 }
 
+function handleSwiperChange(e: any) {
+    const current = e.detail.current
+    const tab = tabKeys[current]
+    if (tab) {
+        void handleActionTabChange(tab)
+    }
+}
+
 async function handleRefreshActionList() {
     await fetchActionList(activeActionTab.value, true)
 }
 
-async function handleActionFooterTap() {
-    const state = currentActionState.value
+async function handleReachBottom(tabKey: ActionTabKey) {
+    const state = actionTabs[tabKey]
     if (state.loading) return
 
     if (state.error && state.initialized) {
-        await fetchActionList(activeActionTab.value)
+        await fetchActionList(tabKey)
         return
     }
 
     if (hasActionMore(state)) {
-        await fetchActionList(activeActionTab.value)
+        await fetchActionList(tabKey)
     }
 }
 
-async function handleRemoveAction(pictureId: string) {
+async function handleRemoveAction(pictureId: string, tabKey: ActionTabKey) {
     if (isRemovingAction(pictureId)) return
 
     const isReady = loginUser.value?.id || (await refreshLoginUser())
     const user = loginUser.value
     if (!isReady || !user?.id) return
 
-    const tab = activeActionTab.value
-    const copy = getActionCopy(tab)
+    const copy = getActionCopy(tabKey)
     removingActionIds.value = {
         ...removingActionIds.value,
         [pictureId]: true
     }
 
     try {
-        if (tab === 'likes') {
+        if (tabKey === 'likes') {
             await likePicture({
                 pictureId,
                 userId: user.id,
                 status: 'CANCELLED'
             })
-        } else {
+        } else if (tabKey === 'collections') {
             await favoritePicture({
                 pictureId,
                 userId: user.id,
                 status: 'CANCELLED'
             })
+        } else {
+            removeBrowseHistoryItem(pictureId)
         }
 
         uni.showToast({
             title: copy.removeSuccessText,
             icon: 'success'
         })
-        await fetchActionList(tab, true)
+        await fetchActionList(tabKey, true)
     } catch (error) {
         showActionError(error, copy.removeErrorText)
     } finally {
@@ -246,7 +273,8 @@ function getImageUrl(picture: PictureItem) {
     return picture.thumbnailUrl || picture.url
 }
 
-function getPictureTitle(picture: PictureItem) {
+function getPictureTitle(picture: PictureItem & { name?: string }) {
+    if (picture.name) return picture.name
     const filename = picture.filename?.replace(/\.[^/.]+$/, '')
     return filename || picture.introduction || '未命名图片'
 }
@@ -255,9 +283,20 @@ function formatCount(value?: number) {
     return Number(value || 0)
 }
 
-function previewActionPicture(picture: PictureItem) {
+function handlePictureCardTap(picture: PictureItem, tabKey: ActionTabKey) {
+    if (tabKey === 'views') {
+        uni.navigateTo({
+            url: `/pages/picture/detail?id=${picture.id}`
+        })
+        return
+    }
+
+    previewActionPicture(picture, tabKey)
+}
+
+function previewActionPicture(picture: PictureItem, tabKey: ActionTabKey) {
     const current = picture.url || picture.thumbnailUrl
-    const urls = currentActionState.value.list
+    const urls = actionTabs[tabKey].list
         .map(item => item.url || item.thumbnailUrl)
         .filter((url): url is string => Boolean(url))
 
@@ -267,6 +306,31 @@ function previewActionPicture(picture: PictureItem) {
         current,
         urls
     })
+}
+
+function getViewedAtText(picture: PictureItem, tabKey: ActionTabKey) {
+    if (tabKey !== 'views') return ''
+
+    const viewedAt = (picture as Partial<BrowseHistoryItem>).viewedAt
+    if (!viewedAt) return ''
+
+    const date = new Date(viewedAt)
+    if (Number.isNaN(date.getTime())) return ''
+
+    const now = new Date()
+    const diff = now.getTime() - date.getTime()
+    const minute = 60 * 1000
+    const hour = 60 * minute
+    const day = 24 * hour
+
+    if (diff < minute) return '刚刚浏览'
+    if (diff < hour) return `${Math.max(1, Math.floor(diff / minute))} 分钟前`
+    if (diff < day) return `${Math.floor(diff / hour)} 小时前`
+    if (diff < 7 * day) return `${Math.floor(diff / day)} 天前`
+
+    const month = `${date.getMonth() + 1}`.padStart(2, '0')
+    const dayOfMonth = `${date.getDate()}`.padStart(2, '0')
+    return `${month}/${dayOfMonth} 浏览`
 }
 
 function showActionError(error: unknown, fallbackMessage: string) {
@@ -288,25 +352,24 @@ onLoad(options => {
     updateNavigationTitle()
     void fetchActionList(activeActionTab.value, true)
 })
-
-onReachBottom(() => {
-    void handleActionFooterTap()
-})
 </script>
 
 <style>
 page {
-    min-height: 100%;
+    height: 100%;
     background: #f7f9fa;
 }
 
 .page {
-    min-height: 100vh;
+    height: 100vh;
     box-sizing: border-box;
     padding: 24rpx;
+    display: flex;
+    flex-direction: column;
 }
 
 .panel {
+    flex: 0 0 auto;
     background: #fff;
     border-radius: 32rpx;
     padding: 28rpx;
@@ -360,13 +423,17 @@ page {
 }
 
 .tabs {
+    position: relative;
     display: flex;
     padding: 6rpx;
     border-radius: 22rpx;
     background: #f3f4f6;
+    z-index: 1;
 }
 
 .tab {
+    position: relative;
+    z-index: 2;
     flex: 1;
     height: 64rpx;
     display: flex;
@@ -376,12 +443,33 @@ page {
     color: #6b7280;
     font-size: 26rpx;
     font-weight: 600;
+    transition: color 0.3s;
 }
 
 .tab--active {
-    background: #10b981;
     color: #fff;
+}
+
+.tab-indicator {
+    position: absolute;
+    top: 6rpx;
+    left: 6rpx;
+    width: calc((100% - 12rpx) / 3);
+    height: 64rpx;
+    background: #10b981;
+    border-radius: 18rpx;
     box-shadow: 0 6rpx 14rpx rgb(16 185 129 / 18%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+}
+
+.action-swiper {
+    flex: 1;
+    min-height: 0;
+}
+
+.action-scroll {
+    height: 100%;
 }
 
 .state {
@@ -423,6 +511,7 @@ page {
     display: flex;
     flex-direction: column;
     gap: 20rpx;
+    padding-bottom: 24rpx;
 }
 
 .card {

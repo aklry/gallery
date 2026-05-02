@@ -34,57 +34,38 @@
                     <text class="stat-label">我的点赞</text>
                 </view>
                 <view class="stat-divider"></view>
-                <view class="stat-item" hover-class="stat-item--hover">
-                    <text class="stat-value">0</text>
+                <view class="stat-item" hover-class="stat-item--hover" @tap="handleActionTabChange('views')">
+                    <text class="stat-value">{{ actionStats.viewCount }}</text>
                     <text class="stat-label">浏览足迹</text>
                 </view>
             </view>
         </view>
 
-        <!-- 功能菜单区 1 -->
-        <view class="menu-group">
-            <view class="menu-item" hover-class="menu-item--hover" @tap="handleActionTabChange('collections')">
-                <view class="menu-icon-wrapper bg-green">
-                    <image class="menu-icon" :src="bookmarkIcon" />
-                </view>
-                <text class="menu-text">我的收藏</text>
-                <image class="menu-arrow" :src="arrowIcon" />
-            </view>
-            <view class="menu-item" hover-class="menu-item--hover" @tap="handleActionTabChange('likes')">
-                <view class="menu-icon-wrapper bg-rose">
-                    <image class="menu-icon" :src="heartIcon" />
-                </view>
-                <text class="menu-text">我的点赞</text>
-                <image class="menu-arrow" :src="arrowIcon" />
-            </view>
-        </view>
-
-        <!-- 功能菜单区 2 -->
+        <!-- 功能菜单区 -->
         <view class="menu-group">
             <view class="menu-item" hover-class="menu-item--hover">
-                <view class="menu-icon-wrapper bg-blue">
-                    <image class="menu-icon" :src="clockIcon" />
+                <view class="menu-icon-wrapper bg-green">
+                    <image class="menu-icon" :src="fileTextIcon" />
                 </view>
-                <text class="menu-text">浏览历史</text>
+                <text class="menu-text">用户服务协议</text>
                 <image class="menu-arrow" :src="arrowIcon" />
             </view>
-        </view>
-
-        <!-- 功能菜单区 3 -->
-        <view class="menu-group">
+            <view class="menu-item" hover-class="menu-item--hover">
+                <view class="menu-icon-wrapper bg-blue">
+                    <image class="menu-icon" :src="shieldIcon" />
+                </view>
+                <text class="menu-text">隐私权政策</text>
+                <image class="menu-arrow" :src="arrowIcon" />
+            </view>
             <view class="menu-item" hover-class="menu-item--hover">
                 <view class="menu-icon-wrapper bg-violet">
                     <image class="menu-icon" :src="infoIcon" />
                 </view>
                 <text class="menu-text">关于图库</text>
-                <image class="menu-arrow" :src="arrowIcon" />
-            </view>
-            <view class="menu-item" hover-class="menu-item--hover">
-                <view class="menu-icon-wrapper bg-gray">
-                    <image class="menu-icon" :src="settingIcon" />
+                <view class="menu-right">
+                    <text class="menu-version">v1.0.0</text>
+                    <image class="menu-arrow" :src="arrowIcon" />
                 </view>
-                <text class="menu-text">系统设置</text>
-                <image class="menu-arrow" :src="arrowIcon" />
             </view>
         </view>
 
@@ -155,6 +136,7 @@ import type { UserInfo } from '@/api/types'
 import { AUTH_EXPIRED_EVENT } from '@/constants/api'
 import { clearStoredCookie, RequestError } from '@/services/request'
 import { loginWithWechat } from '@/services/auth/wechat-login'
+import { readBrowseHistory } from '@/services/browse-history'
 import { buildActionListUrl, type ActionTabKey } from './action-list'
 
 // 将 SVG 转换为 Data URI
@@ -169,25 +151,16 @@ const defaultAvatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1
     <path d="M25 105 C 25 75, 95 75, 95 105" fill="#10B981" stroke="#10B981" stroke-width="4" stroke-linecap="round"/>
 </svg>`
 
-const bookmarkIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
-
-const heartIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
-
-const clockIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`
-
+const fileTextIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
+const shieldIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`
 const infoIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
-
-const settingIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`
-
 const arrowIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`
 const cameraIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>`
 
 const defaultAvatar = buildDataUri(defaultAvatarSvg)
-const bookmarkIcon = buildDataUri(bookmarkIconSvg)
-const heartIcon = buildDataUri(heartIconSvg)
-const clockIcon = buildDataUri(clockIconSvg)
+const fileTextIcon = buildDataUri(fileTextIconSvg)
+const shieldIcon = buildDataUri(shieldIconSvg)
 const infoIcon = buildDataUri(infoIconSvg)
-const settingIcon = buildDataUri(settingIconSvg)
 const arrowIcon = buildDataUri(arrowIconSvg)
 const cameraIcon = buildDataUri(cameraIconSvg)
 
@@ -201,6 +174,7 @@ const wechatAvatar = ref('')
 const actionStats = reactive({
     likeCount: 0,
     collectionCount: 0,
+    viewCount: 0,
     loading: false
 })
 
@@ -233,6 +207,7 @@ function handleOpenProfileModal() {
 function resetActionData() {
     actionStats.likeCount = 0
     actionStats.collectionCount = 0
+    actionStats.viewCount = 0
     actionStats.loading = false
 }
 
@@ -273,6 +248,7 @@ async function fetchActionStats() {
 
     actionStats.loading = true
     try {
+        actionStats.viewCount = readBrowseHistory().length
         const [likePage, collectionPage] = await Promise.all([
             listPictures({
                 current: '1',
@@ -418,7 +394,7 @@ function handleLogoutConfirm() {
         confirmColor: '#ef4444',
         success: res => {
             if (res.confirm) {
-                handleLogout()
+                void handleLogout()
             }
         }
     })

@@ -14,3 +14,9 @@ export function recordPictureDownload(pictureId: string) {
         pictureId
     })
 }
+
+export function recordPictureView(pictureId: string) {
+    return http.post<boolean, { pictureId: string }>('/api/v1/picture/view/record', {
+        pictureId
+    })
+}

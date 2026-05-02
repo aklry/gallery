@@ -174,13 +174,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getPictureDetail } from '@/api/picture'
-import { likePicture, favoritePicture, recordPictureDownload } from '@/api/interaction'
+import { likePicture, favoritePicture, recordPictureDownload, recordPictureView } from '@/api/interaction'
 import type { PictureDetail, UserActionStatus } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
+import { saveBrowseHistoryItem } from '@/services/browse-history'
+import { recordPictureViewForDetail } from './detail'
 
 // SVG 图标
 function buildDataUri(svg: string) {
@@ -236,6 +238,8 @@ async function fetchDetail() {
 
     try {
         picture.value = await getPictureDetail(pictureId.value)
+        saveBrowseHistoryItem(picture.value)
+        void recordPictureViewForDetail(picture.value, recordPictureView)
     } catch (err: any) {
         if (err?.code === 40100 || err?.message?.includes('未登录')) {
             isLoginRequired.value = true

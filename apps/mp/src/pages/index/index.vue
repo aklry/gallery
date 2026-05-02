@@ -31,7 +31,6 @@
                                     ? (item.picture.height / item.picture.width) * 100 + '%'
                                     : '100%'
                         }"
-                        @tap.stop="previewPicture(item.picture)"
                     >
                         <view v-if="!isImageLoaded(item.picture.id)" class="picture-card__image-placeholder" />
                         <image
@@ -174,20 +173,6 @@ function getVisibleTags(picture: PictureItem) {
 function navigateToDetail(pictureId: string) {
     uni.navigateTo({
         url: `/pages/picture/detail?id=${pictureId}`
-    })
-}
-
-function previewPicture(picture: PictureItem) {
-    const current = picture.url || picture.thumbnailUrl
-    const urls = columns.value
-        .flatMap(column => column.map(item => item.picture.url || item.picture.thumbnailUrl))
-        .filter((url): url is string => Boolean(url))
-
-    if (!current || !urls.length) return
-
-    uni.previewImage({
-        current,
-        urls
     })
 }
 

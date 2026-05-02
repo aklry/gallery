@@ -36,7 +36,7 @@
         "build:quickapp-webview-union": "uni build -p quickapp-webview-union",
         "type-check": "vue-tsc --noEmit",
         "lint": "eslint src/**/*.{vue,ts,js,cjs} --fix",
-        "test": "vitest run --config vitest.config.ts",
+        "test": "vitest run --config vitest.config.mts",
         "format": "prettier --write \"./**/*.{html,vue,ts,js,cjs,json}\""
     },
     "dependencies": {
