@@ -23,6 +23,12 @@
             "style": {
                 "navigationBarTitleText": "图片详情"
             }
+        },
+        {
+            "path": "pages/search/index",
+            "style": {
+                "navigationBarTitleText": "搜索"
+            }
         }
     ],
     "globalStyle": {

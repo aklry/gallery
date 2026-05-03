@@ -9,6 +9,67 @@ page {
     padding: 24rpx 20rpx 36rpx;
 }
 
+.search-entry {
+    display: flex;
+    align-items: center;
+    gap: 18rpx;
+    margin-bottom: 24rpx;
+    padding: 22rpx 26rpx;
+    border-radius: 999rpx;
+    background: linear-gradient(135deg, #fff, #f7fafc);
+    border: 1rpx solid rgb(15 23 42 / 6%);
+    box-shadow:
+        0 10rpx 24rpx rgb(15 23 42 / 5%),
+        inset 0 1rpx 0 rgb(255 255 255 / 65%);
+}
+
+.search-entry--hover {
+    opacity: 0.82;
+}
+
+.search-entry__icon {
+    position: relative;
+    width: 28rpx;
+    height: 28rpx;
+    border: 4rpx solid #10b981;
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
+.search-entry__icon::after {
+    content: '';
+    position: absolute;
+    right: -10rpx;
+    bottom: -8rpx;
+    width: 12rpx;
+    height: 4rpx;
+    background: #10b981;
+    border-radius: 999rpx;
+    transform: rotate(45deg);
+    transform-origin: center;
+}
+
+.search-entry__placeholder {
+    color: #94a3b8;
+    font-size: 28rpx;
+    line-height: 40rpx;
+}
+
+// ── Category Tabs (wd-tabs overrides) ──
+
+.category-tabs {
+    margin-bottom: 16rpx;
+
+    --wot-tabs-nav-bg: transparent;
+    --wot-tabs-nav-line-color: #10b981;
+    --wot-tabs-active-color: #10b981;
+    --wot-tabs-inactive-color: #64748b;
+}
+
+:deep(.wd-tabs__line) {
+    background-color: #10b981 !important;
+}
+
 .waterfall {
     display: flex;
     align-items: flex-start;

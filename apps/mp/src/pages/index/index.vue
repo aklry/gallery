@@ -1,5 +1,20 @@
 <template>
     <view class="page">
+        <view class="search-entry" hover-class="search-entry--hover" @tap="navigateToSearch">
+            <view class="search-entry__icon"></view>
+            <text class="search-entry__placeholder">搜索图片</text>
+        </view>
+        <wd-tabs
+            v-model="activeTab"
+            slidable="always"
+            auto-line-width
+            custom-class="category-tabs"
+            @change="handleTabChange"
+        >
+            <wd-tab title="推荐" name="recommend" />
+            <wd-tab v-for="category in categories" :key="category" :title="category" :name="category" />
+        </wd-tabs>
+
         <view v-if="isInitialLoading" class="state loading-state">
             <view class="modern-loader">
                 <view class="loader-circle loader-circle--1"></view>
@@ -72,12 +87,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
-import { recommendPictures } from '@/api/picture'
+import { getPictureTagCategory, recommendPictures, searchPictures, queryPictures } from '@/api/picture'
 import type { PictureItem } from '@/api/types'
 import { appendWaterfallItems, type WaterfallColumns } from './waterfall'
 
 const PAGE_SIZE = 12
 const COLUMN_WIDTH_RPX = 342
+
+const categories = ref<string[]>([])
+const selectedCategory = ref('')
+const activeTab = ref<string>('')
 
 const columns = ref<WaterfallColumns>(createEmptyColumns())
 const currentPage = ref(1)
@@ -110,6 +129,15 @@ function createEmptyColumns(): WaterfallColumns {
     return [[], []]
 }
 
+async function loadCategories() {
+    try {
+        const result = await getPictureTagCategory()
+        categories.value = Array.isArray(result.categoryList) ? result.categoryList.filter(Boolean) : []
+    } catch {
+        // Silently fail — categories are non-critical
+    }
+}
+
 async function loadPictures(reset = false) {
     if (loading.value) return
     if (!reset && !hasMore.value) return
@@ -119,10 +147,19 @@ async function loadPictures(reset = false) {
     const nextPage = reset ? 1 : currentPage.value
 
     try {
-        const result = await recommendPictures({
-            current: String(nextPage),
-            pageSize: String(PAGE_SIZE)
-        })
+        let result
+        if (selectedCategory.value) {
+            result = await queryPictures({
+                current: String(nextPage),
+                pageSize: String(PAGE_SIZE),
+                category: selectedCategory.value
+            })
+        } else {
+            result = await recommendPictures({
+                current: String(nextPage),
+                pageSize: String(PAGE_SIZE)
+            })
+        }
         const pictures = Array.isArray(result.list) ? result.list : []
 
         total.value = Number(result.total || 0)
@@ -142,6 +179,17 @@ async function loadPictures(reset = false) {
             isFirstLoad.value = false
         }
     }
+}
+
+function handleTabChange({ name }: { name: string }) {
+    if (selectedCategory.value === name) return
+    selectedCategory.value = name === 'recommend' ? '' : name
+    total.value = null
+    currentPage.value = 1
+    columns.value = createEmptyColumns()
+    loadedImages.value = {}
+    loadError.value = ''
+    void loadPictures(true)
 }
 
 function reloadPictures() {
@@ -176,12 +224,19 @@ function navigateToDetail(pictureId: string) {
     })
 }
 
+function navigateToSearch() {
+    uni.navigateTo({
+        url: '/pages/search/index'
+    })
+}
+
 function getErrorMessage(error: unknown) {
     if (error instanceof Error && error.message) return error.message
     return '图片加载失败，请稍后重试'
 }
 
 onLoad(() => {
+    void loadCategories()
     void loadPictures(true)
 })
 

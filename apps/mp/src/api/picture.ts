@@ -12,6 +12,10 @@ export function recommendPictures(params: RecommendPictureParams) {
     return http.post<PageResult<PictureItem>, RecommendPictureParams>('/api/v1/picture/recommend', params)
 }
 
+export function queryPictures(params: Partial<QueryPictureParams>) {
+    return http.post<PageResult<PictureItem>, Partial<QueryPictureParams>>('/api/v1/picture/list/page/vo', params)
+}
+
 export function listPictures(params: QueryPictureParams) {
     return http.post<PageResult<PictureItem>, QueryPictureParams>('/api/v1/picture/list/page/vo', params)
 }
