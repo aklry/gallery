@@ -88,8 +88,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onReachBottom } from '@dcloudio/uni-app'
-import { getPictureTagCategory, recommendPictures, searchPictures, queryPictures } from '@/api/picture'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { getPictureTagCategory, recommendPictures, queryPictures } from '@/api/picture'
 import type { PictureItem } from '@/api/types'
 import { appendWaterfallItems, type WaterfallColumns } from './waterfall'
 
@@ -131,13 +131,35 @@ function createEmptyColumns(): WaterfallColumns {
     return [[], []]
 }
 
+function resetPictureState() {
+    total.value = null
+    currentPage.value = 1
+    columns.value = createEmptyColumns()
+    loadedImages.value = {}
+    loadError.value = ''
+}
+
 async function loadCategories() {
     try {
         const result = await getPictureTagCategory()
         categories.value = Array.isArray(result.categoryList) ? result.categoryList.filter(Boolean) : []
     } catch {
-        // Silently fail — categories are non-critical
+        // Silently fail - categories are non-critical
     }
+}
+
+function loadRecommendPictures(current: string, pageSize: string) {
+    if (typeof recommendPictures === 'function') {
+        return recommendPictures({
+            current,
+            pageSize
+        })
+    }
+
+    return queryPictures({
+        current,
+        pageSize
+    })
 }
 
 async function loadPictures(reset = false) {
@@ -157,10 +179,7 @@ async function loadPictures(reset = false) {
                 category: selectedCategory.value
             })
         } else {
-            result = await recommendPictures({
-                current: String(nextPage),
-                pageSize: String(PAGE_SIZE)
-            })
+            result = await loadRecommendPictures(String(nextPage), String(PAGE_SIZE))
         }
         const pictures = Array.isArray(result.list) ? result.list : []
 
@@ -183,22 +202,20 @@ async function loadPictures(reset = false) {
     }
 }
 
+async function refreshPage() {
+    resetPictureState()
+    await Promise.all([loadCategories(), loadPictures(true)])
+}
+
 function handleTabChange({ name }: { name: string }) {
     if (selectedCategory.value === name) return
     selectedCategory.value = name === 'recommend' ? '' : name
-    total.value = null
-    currentPage.value = 1
-    columns.value = createEmptyColumns()
-    loadedImages.value = {}
-    loadError.value = ''
+    resetPictureState()
     void loadPictures(true)
 }
 
 function reloadPictures() {
-    total.value = null
-    currentPage.value = 1
-    columns.value = createEmptyColumns()
-    loadedImages.value = {}
+    resetPictureState()
     void loadPictures(true)
 }
 
@@ -238,8 +255,15 @@ function getErrorMessage(error: unknown) {
 }
 
 onLoad(() => {
-    void loadCategories()
-    void loadPictures(true)
+    void refreshPage()
+})
+
+onPullDownRefresh(async () => {
+    try {
+        await refreshPage()
+    } finally {
+        uni.stopPullDownRefresh()
+    }
 })
 
 onReachBottom(() => {
