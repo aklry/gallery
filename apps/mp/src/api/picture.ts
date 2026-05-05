@@ -1,11 +1,13 @@
 import { http, uploadFile } from '@/services/request'
 import type {
+    EditPictureParams,
     PageResult,
     PictureDetail,
     PictureItem,
     QueryPictureParams,
     RecommendPictureParams,
-    TagCategoryResult
+    TagCategoryResult,
+    UploadPictureResult
 } from './types'
 
 export function recommendPictures(params: RecommendPictureParams) {
@@ -33,8 +35,31 @@ export function getPictureTagCategory() {
 }
 
 export function uploadPicture(filePath: string, formData?: { id?: string; spaceId?: string }) {
-    return uploadFile('/api/v1/picture/upload', {
+    return uploadFile<UploadPictureResult>('/api/v1/picture/upload', {
         filePath,
         formData
     })
+}
+
+export function editPicture(params: EditPictureParams) {
+    return http.post<boolean, EditPictureParams>('/api/v1/picture/edit', params)
+}
+
+export async function createPictureByFile(
+    filePath: string,
+    params: Omit<EditPictureParams, 'id' | 'url' | 'thumbnailUrl'>
+) {
+    const uploaded = await uploadPicture(filePath)
+
+    await editPicture({
+        id: uploaded.id,
+        name: params.name,
+        introduction: params.introduction,
+        category: params.category,
+        tags: params.tags,
+        url: uploaded.url,
+        thumbnailUrl: uploaded.thumbnailUrl
+    })
+
+    return uploaded
 }

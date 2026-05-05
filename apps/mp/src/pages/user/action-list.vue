@@ -357,7 +357,7 @@ onLoad(options => {
 <style>
 page {
     height: 100%;
-    background: #f7f9fa;
+    background: var(--page-bg);
 }
 
 .page {
@@ -370,12 +370,12 @@ page {
 
 .panel {
     flex: 0 0 auto;
-    background: #fff;
+    background: var(--card-bg);
     border-radius: 32rpx;
     padding: 28rpx;
     margin-bottom: 24rpx;
-    box-shadow: 0 4rpx 16rpx rgb(0 0 0 / 2%);
-    border: 1rpx solid rgb(0 0 0 / 2%);
+    box-shadow: var(--shadow-sm);
+    border: 1rpx solid var(--border-light);
 }
 
 .panel__header {
@@ -394,7 +394,7 @@ page {
 }
 
 .panel__title {
-    color: #111827;
+    color: var(--text-primary);
     font-size: 34rpx;
     font-weight: 700;
     line-height: 46rpx;
@@ -402,7 +402,7 @@ page {
 
 .panel__desc {
     margin-top: 6rpx;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 24rpx;
     line-height: 34rpx;
 }
@@ -427,7 +427,7 @@ page {
     display: flex;
     padding: 6rpx;
     border-radius: 22rpx;
-    background: #f3f4f6;
+    background: var(--input-bg);
     z-index: 1;
 }
 
@@ -440,7 +440,7 @@ page {
     align-items: center;
     justify-content: center;
     border-radius: 18rpx;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 26rpx;
     font-weight: 600;
     transition: color 0.3s;
@@ -483,7 +483,7 @@ page {
 }
 
 .state__title {
-    color: #111827;
+    color: var(--text-primary);
     font-size: 32rpx;
     font-weight: 700;
     line-height: 44rpx;
@@ -491,7 +491,7 @@ page {
 
 .state__desc {
     margin-top: 12rpx;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 26rpx;
     line-height: 38rpx;
 }
@@ -520,9 +520,9 @@ page {
     min-height: 176rpx;
     padding: 18rpx;
     border-radius: 24rpx;
-    background: #fff;
-    border: 1rpx solid #edf1f5;
-    box-shadow: 0 4rpx 16rpx rgb(0 0 0 / 2%);
+    background: var(--card-bg);
+    border: 1rpx solid var(--border-color);
+    box-shadow: var(--shadow-sm);
     transition: opacity 0.2s;
 }
 
@@ -535,7 +535,7 @@ page {
     height: 140rpx;
     flex: 0 0 140rpx;
     border-radius: 20rpx;
-    background: #eef2f7;
+    background: var(--input-bg);
 }
 
 .card__content {
@@ -549,7 +549,7 @@ page {
 .card__title {
     display: -webkit-box;
     overflow: hidden;
-    color: #111827;
+    color: var(--text-primary);
     font-size: 28rpx;
     font-weight: 700;
     line-height: 38rpx;
@@ -562,7 +562,7 @@ page {
     display: -webkit-box;
     margin-top: 8rpx;
     overflow: hidden;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 24rpx;
     line-height: 34rpx;
     word-break: break-all;
@@ -594,8 +594,8 @@ page {
 }
 
 .card__count {
-    background: #f9fafb;
-    color: #6b7280;
+    background: var(--card-bg-secondary);
+    color: var(--text-secondary);
 }
 
 .card__remove {
@@ -611,13 +611,13 @@ page {
 }
 
 .card__remove--loading {
-    background: #eef2f7;
-    color: #9ca3af;
+    background: var(--input-bg);
+    color: var(--text-muted);
 }
 
 .footer {
     padding: 24rpx 0 12rpx;
-    color: #9ca3af;
+    color: var(--text-muted);
     font-size: 24rpx;
     line-height: 34rpx;
     text-align: center;

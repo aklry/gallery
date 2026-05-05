@@ -25,23 +25,23 @@
             }
         },
         {
+            "path": "pages/picture/create",
+            "style": {
+                "navigationBarTitleText": "上传图片"
+            }
+        },
+        {
             "path": "pages/search/index",
             "style": {
                 "navigationBarTitleText": "搜索"
             }
         }
     ],
-    "globalStyle": {
-        "navigationBarTextStyle": "black",
-        "navigationBarTitleText": "Gallery",
-        "navigationBarBackgroundColor": "#F8F8F8",
-        "backgroundColor": "#F8F8F8"
-    },
     "tabBar": {
         "color": "#687386",
         "selectedColor": "#10b981",
         "backgroundColor": "#ffffff",
-        "borderStyle": "white",
+        "borderStyle": "black",
         "list": [
             {
                 "pagePath": "pages/index/index",
@@ -56,5 +56,11 @@
                 "selectedIconPath": "static/my_active.png"
             }
         ]
+    },
+    "globalStyle": {
+        "navigationBarTextStyle": "@navTextStyle",
+        "navigationBarTitleText": "Gallery",
+        "navigationBarBackgroundColor": "@navBgColor",
+        "backgroundColor": "@pageBgColor"
     }
 }

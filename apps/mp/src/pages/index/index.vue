@@ -81,6 +81,8 @@
         <view v-if="hasPictures" class="footer-state" @tap="handleFooterTap">
             <text>{{ footerText }}</text>
         </view>
+
+        <app-tabbar :current="0" />
     </view>
 </template>
 

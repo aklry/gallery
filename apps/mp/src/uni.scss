@@ -12,6 +12,77 @@
  * 如果你的项目同样使用了scss预处理，你也可以直接在你的 scss 代码中使用如下变量，同时无需 import 这个文件
  */
 
+/* 深色模式 CSS 变量 */
+:root {
+    --page-bg: #f0f4f8;
+    --card-bg: #fff;
+    --card-bg-secondary: #fafafa;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-tertiary: #64748b;
+    --text-muted: #94a3b8;
+    --border-color: #e2e8f0;
+    --border-light: rgb(0 0 0 / 2%);
+    --glass-bg: rgb(255 255 255 / 75%);
+    --glass-border: rgb(255 255 255 / 50%);
+    --glass-shadow: 0 8rpx 32rpx rgb(0 0 0 / 3%);
+    --shadow-sm: 0 4rpx 16rpx rgb(0 0 0 / 4%);
+    --shadow-md: 0 8rpx 32rpx rgb(0 0 0 / 2%);
+    --input-bg: #f8fafc;
+    --divider-color: #f3f4f6;
+    --tag-bg: #f8fafc;
+    --tag-text: #334155;
+    --tag-hash: #94a3b8;
+    --icon-filter: none;
+    --attr-green-bg: #ecfdf5;
+    --attr-blue-bg: #eff6ff;
+    --attr-yellow-bg: #fffbeb;
+    --attr-purple-bg: #f5f3ff;
+    --attr-label: #64748b;
+    --attr-value: #1e293b;
+    --lock-bg: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+    --lock-shadow: inset 0 4rpx 8rpx #fff, 0 8rpx 16rpx rgb(0 0 0 / 5%);
+    --bar-bg: rgb(255 255 255 / 85%);
+    --action-icon-bg: #f1f5f9;
+    --action-text: #475569;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --page-bg: #0f1117;
+        --card-bg: #1a1d27;
+        --card-bg-secondary: #1e2130;
+        --text-primary: #e2e8f0;
+        --text-secondary: #94a3b8;
+        --text-tertiary: #64748b;
+        --text-muted: #475569;
+        --border-color: #2d3348;
+        --border-light: rgb(255 255 255 / 6%);
+        --glass-bg: rgb(26 29 39 / 80%);
+        --glass-border: rgb(255 255 255 / 8%);
+        --glass-shadow: 0 8rpx 32rpx rgb(0 0 0 / 20%);
+        --shadow-sm: 0 4rpx 16rpx rgb(0 0 0 / 20%);
+        --shadow-md: 0 8rpx 32rpx rgb(0 0 0 / 15%);
+        --input-bg: #252836;
+        --divider-color: #2d3348;
+        --tag-bg: #252836;
+        --tag-text: #a7f3d0;
+        --tag-hash: #4ade80;
+        --icon-filter: brightness(1.5);
+        --attr-green-bg: rgb(16 185 129 / 15%);
+        --attr-blue-bg: rgb(59 130 246 / 15%);
+        --attr-yellow-bg: rgb(245 158 11 / 15%);
+        --attr-purple-bg: rgb(139 92 246 / 15%);
+        --attr-label: #94a3b8;
+        --attr-value: #e2e8f0;
+        --lock-bg: linear-gradient(135deg, #252836, #2d3348);
+        --lock-shadow: inset 0 4rpx 8rpx rgb(255 255 255 / 3%), 0 8rpx 16rpx rgb(0 0 0 / 20%);
+        --bar-bg: rgb(26 29 39 / 90%);
+        --action-icon-bg: #252836;
+        --action-text: #94a3b8;
+    }
+}
+
 /* 颜色变量 */
 
 /* 行为相关颜色 */

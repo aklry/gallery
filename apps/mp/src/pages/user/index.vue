@@ -124,6 +124,8 @@
                 </view>
             </view>
         </view>
+
+        <app-tabbar :current="2" />
     </view>
 </template>
 

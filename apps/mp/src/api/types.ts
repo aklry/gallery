@@ -68,6 +68,30 @@ export interface TagCategoryResult {
     categoryList: string[]
 }
 
+export interface UploadPictureResult {
+    id: string
+    url: string
+    picScale: number
+    format: string
+    color: string
+    fileSize: number | string
+    width: number
+    height: number
+    filename: string
+    thumbnailUrl: string
+    spaceId?: string | null
+}
+
+export interface EditPictureParams {
+    id: string
+    name: string
+    introduction: string
+    category: string
+    tags: string[]
+    url?: string
+    thumbnailUrl?: string
+}
+
 export interface UserInfo {
     id: string
     userAccount: string

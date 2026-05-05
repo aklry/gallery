@@ -1,27 +1,25 @@
 page {
     min-height: 100%;
-    background: #f7f9fa;
+    background: var(--page-bg);
 }
 
 .page {
     min-height: 100vh;
     box-sizing: border-box;
-    padding: 32rpx 24rpx;
+    padding: 32rpx 24rpx 64rpx;
 }
 
 /* 用户卡片 */
 .profile-card {
-    background: #fff;
+    background: var(--card-bg);
     border-radius: 32rpx;
     padding: 40rpx 32rpx 32rpx;
-    box-shadow:
-        0 4rpx 16rpx rgb(0 0 0 / 4%),
-        0 8rpx 32rpx rgb(0 0 0 / 2%);
+    box-shadow: var(--shadow-sm);
     margin-bottom: 32rpx;
     transition:
         transform 0.2s ease,
         box-shadow 0.2s ease;
-    border: 1rpx solid rgb(0 0 0 / 2%);
+    border: 1rpx solid var(--border-light);
 }
 
 .profile-card--hover {
@@ -42,7 +40,7 @@ page {
     border-radius: 50%;
     background: #ecfdf5;
     margin-right: 32rpx;
-    border: 4rpx solid #fff;
+    border: 4rpx solid var(--card-bg);
     box-shadow: 0 4rpx 16rpx rgb(16 185 129 / 15%);
 }
 
@@ -61,7 +59,7 @@ page {
 .username {
     font-size: 40rpx;
     font-weight: 700;
-    color: #111827;
+    color: var(--text-primary);
 }
 
 .incomplete-badge {
@@ -77,7 +75,7 @@ page {
 
 .user-desc {
     font-size: 26rpx;
-    color: #6b7280;
+    color: var(--text-secondary);
 }
 
 .login-register-text {
@@ -103,7 +101,7 @@ page {
 
 .profile-modal-card {
     width: 620rpx;
-    background: #fff;
+    background: var(--card-bg);
     border-radius: 40rpx;
     padding: 48rpx;
     box-sizing: border-box;
@@ -120,14 +118,14 @@ page {
     display: block;
     font-size: 36rpx;
     font-weight: 700;
-    color: #111827;
+    color: var(--text-primary);
     margin-bottom: 12rpx;
 }
 
 .pm-subtitle {
     display: block;
     font-size: 26rpx;
-    color: #6b7280;
+    color: var(--text-secondary);
 }
 
 .pm-body {
@@ -170,7 +168,7 @@ page {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 4rpx solid #fff;
+    border: 4rpx solid var(--card-bg);
 }
 
 .camera-icon {
@@ -181,7 +179,7 @@ page {
 .pm-input-group {
     width: 100%;
     height: 96rpx;
-    background: #f3f4f6;
+    background: var(--input-bg);
     border-radius: 24rpx;
     display: flex;
     align-items: center;
@@ -191,7 +189,7 @@ page {
 
 .pm-input-label {
     font-size: 30rpx;
-    color: #374151;
+    color: var(--text-primary);
     font-weight: 600;
     margin-right: 24rpx;
 }
@@ -200,11 +198,11 @@ page {
     flex: 1;
     height: 100%;
     font-size: 30rpx;
-    color: #111827;
+    color: var(--text-primary);
 }
 
 .pm-input-placeholder {
-    color: #9ca3af;
+    color: var(--text-muted);
 }
 
 .pm-footer {
@@ -232,8 +230,8 @@ page {
 }
 
 .pm-btn-cancel {
-    background: #f3f4f6;
-    color: #4b5563;
+    background: var(--input-bg);
+    color: var(--text-secondary);
 }
 
 .pm-btn-confirm {
@@ -273,7 +271,7 @@ page {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #f9fafb;
+    background: var(--card-bg-secondary);
     border-radius: 24rpx;
     padding: 24rpx 0;
 }
@@ -293,29 +291,29 @@ page {
 .stat-value {
     font-size: 36rpx;
     font-weight: 700;
-    color: #111827;
+    color: var(--text-primary);
     margin-bottom: 8rpx;
 }
 
 .stat-label {
     font-size: 24rpx;
-    color: #6b7280;
+    color: var(--text-secondary);
 }
 
 .stat-divider {
     width: 2rpx;
     height: 48rpx;
-    background: #e5e7eb;
+    background: var(--border-color);
 }
 
 /* 菜单项 */
 .menu-group {
-    background: #fff;
+    background: var(--card-bg);
     border-radius: 32rpx;
     padding: 8rpx 32rpx;
     margin-bottom: 24rpx;
-    box-shadow: 0 4rpx 16rpx rgb(0 0 0 / 2%);
-    border: 1rpx solid rgb(0 0 0 / 2%);
+    box-shadow: var(--shadow-sm);
+    border: 1rpx solid var(--border-light);
 }
 
 .menu-item {
@@ -333,7 +331,7 @@ page {
     left: 88rpx;
     right: 0;
     height: 1rpx;
-    background: #f3f4f6;
+    background: var(--divider-color);
 }
 
 .menu-item--hover {
@@ -379,7 +377,7 @@ page {
     flex: 1;
     font-size: 30rpx;
     font-weight: 500;
-    color: #1f2937;
+    color: var(--text-primary);
 }
 
 .menu-arrow {
@@ -395,7 +393,7 @@ page {
 }
 
 .menu-version {
-    color: #9ca3af;
+    color: var(--text-muted);
     font-size: 26rpx;
 }
 
@@ -408,7 +406,7 @@ page {
 .logout-btn {
     width: 100%;
     height: 96rpx;
-    background: #fff;
+    background: var(--card-bg);
     color: #ef4444;
     font-size: 30rpx;
     font-weight: 600;
@@ -426,12 +424,20 @@ page {
 }
 
 .logout-btn--hover {
-    background: #fef2f2;
+    background: rgb(239 68 68 / 10%);
     transform: scale(0.98);
 }
 
 .logout-btn[disabled] {
     opacity: 0.6;
-    color: #9ca3af;
-    border-color: #e5e7eb;
+    color: var(--text-muted);
+    border-color: var(--border-color);
+}
+
+/* 深色模式图标适配 */
+@media (prefers-color-scheme: dark) {
+    .menu-icon,
+    .menu-arrow {
+        filter: var(--icon-filter);
+    }
 }
