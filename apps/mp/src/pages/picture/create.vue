@@ -97,8 +97,34 @@
                             <text class="field__icon">✨</text>
                             <text class="field__label">标签</text>
                         </view>
-                        <text class="field__count">{{ form.tags.length }}/6</text>
+                        <view class="field__header-actions">
+                            <text class="field__count">{{ form.tags.length }}/6</text>
+                            <view
+                                class="ai-button"
+                                :class="{ 'ai-button--loading': generateTagsLoading }"
+                                @tap="handleGenerateTags"
+                            >
+                                <text class="ai-button__icon">🤖</text>
+                                <text class="ai-button__text">{{
+                                    generateTagsLoading ? '提取中...' : 'AI 智能提取'
+                                }}</text>
+                            </view>
+                        </view>
                     </view>
+
+                    <view class="tag-input-container" v-if="form.tags.length < 6">
+                        <input
+                            v-model.trim="customTagInput"
+                            class="tag-input"
+                            maxlength="10"
+                            placeholder="输入自定义标签，按回车添加"
+                            placeholder-class="tag-input__placeholder"
+                            @confirm="handleAddCustomTag"
+                            confirm-type="done"
+                        />
+                        <view class="tag-input-add" @tap="handleAddCustomTag">添加</view>
+                    </view>
+
                     <view v-if="tagLoading" class="helper-text">正在加载标签...</view>
                     <view v-else-if="tagError" class="helper-text helper-text--error" @tap="loadTagCategory">
                         {{ tagError }}，点击重试
@@ -143,10 +169,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onShow, onUnload } from '@dcloudio/uni-app'
-import { createPictureByFile, editPicture, getPictureTagCategory } from '@/api/picture'
+import { createPictureByFile, editPicture, getPictureTagCategory, uploadPicture } from '@/api/picture'
 import type { EditPictureParams, TagCategoryResult, UploadPictureResult } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
+import { aiCreateTag } from '@/api/tag'
 
 interface FormState {
     filePath: string
@@ -194,6 +221,8 @@ const uploadedPictureUrls = reactive({
     thumbnailUrl: ''
 })
 const metaSaveError = ref('')
+const generateTagsLoading = ref(false)
+const customTagInput = ref('')
 
 const canSubmit = computed(() => {
     return Boolean(
@@ -330,6 +359,79 @@ function toggleTag(tag: string) {
     form.tags = [...form.tags, tag]
 }
 
+function mergeTags(newTags: string[]) {
+    if (!newTags || newTags.length === 0) return
+
+    newTags.forEach(tag => {
+        if (!form.tags.includes(tag) && form.tags.length < MAX_TAGS) {
+            form.tags.push(tag)
+        }
+        if (!tags.value.includes(tag)) {
+            tags.value.unshift(tag)
+        }
+    })
+}
+
+function handleAddCustomTag() {
+    const tag = customTagInput.value.trim()
+    if (!tag) return
+
+    if (form.tags.includes(tag)) {
+        uni.showToast({ title: '标签已存在', icon: 'none' })
+        return
+    }
+
+    if (form.tags.length >= MAX_TAGS) {
+        uni.showToast({ title: `最多选择 ${MAX_TAGS} 个标签`, icon: 'none' })
+        return
+    }
+
+    mergeTags([tag])
+    customTagInput.value = ''
+}
+
+async function handleGenerateTags() {
+    if (!form.filePath) {
+        uni.showToast({ title: '请先选择图片', icon: 'none' })
+        return
+    }
+
+    await checkAuthAndExecute(async () => {
+        generateTagsLoading.value = true
+        try {
+            // If not uploaded yet, upload it first to get picUrl and picId
+            if (!uploadedPictureId.value) {
+                const uploaded = await uploadPicture(form.filePath, {
+                    // Upload purely for AI extraction, metadata will be saved later
+                })
+                uploadedPictureId.value = uploaded.id
+                uploadedPictureUrls.url = uploaded.url
+                uploadedPictureUrls.thumbnailUrl = uploaded.thumbnailUrl
+            }
+
+            // Call AI Tag api
+            const res = await aiCreateTag({
+                picId: uploadedPictureId.value,
+                picUrl: uploadedPictureUrls.url
+            })
+
+            if (res && res.length > 0) {
+                mergeTags(res)
+                uni.showToast({ title: 'AI 提取成功', icon: 'success' })
+            } else {
+                uni.showToast({ title: '未能识别出标签', icon: 'none' })
+            }
+        } catch (error) {
+            uni.showToast({
+                title: getErrorMessage(error, 'AI 提取失败'),
+                icon: 'none'
+            })
+        } finally {
+            generateTagsLoading.value = false
+        }
+    })
+}
+
 function validateForm() {
     if (!form.filePath) return '请先选择图片'
     if (!form.name.trim()) return '请输入标题'
@@ -412,8 +514,15 @@ async function handleSubmit() {
         metaSaveError.value = ''
 
         try {
-            const uploaded = await submitCreateFlow()
-            await handleCreateSuccess(uploaded.id)
+            if (uploadedPictureId.value) {
+                // Already uploaded (e.g., by AI button)
+                await editPicture(buildEditPayload(uploadedPictureId.value))
+                await handleCreateSuccess(uploadedPictureId.value)
+            } else {
+                // Not uploaded yet
+                const uploaded = await submitCreateFlow()
+                await handleCreateSuccess(uploaded.id)
+            }
         } catch (error) {
             const message = getErrorMessage(error, '提交失败，请稍后重试')
             metaSaveError.value = uploadedPictureId.value ? message : ''
