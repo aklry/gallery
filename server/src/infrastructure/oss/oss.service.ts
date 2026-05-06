@@ -50,30 +50,8 @@ export class OssService {
         })
     }
 
-    private generateAutoFilename(sourceName: string, ext?: string) {
-        const fallbackName = `image-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-
-        try {
-            const rawFilename = isValidUrl(sourceName)
-                ? decodeURIComponent(new URL(sourceName).pathname.split('/').pop() || '')
-                : basename(sourceName)
-
-            if (!rawFilename) {
-                return fallbackName
-            }
-
-            const rawExt = extname(rawFilename)
-            const normalizedExt = rawExt || ext || ''
-            const filenameWithoutExt = normalizedExt ? basename(rawFilename, normalizedExt) : rawFilename
-            const safeFilename = filenameWithoutExt
-                .replace(/[\\/:*?"<>|]/g, ' ')
-                .replace(/\s+/g, ' ')
-                .trim()
-
-            return safeFilename || fallbackName
-        } catch (error) {
-            return fallbackName
-        }
+    private generateAutoFilename() {
+        return `Inke_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`
     }
 
     async uploadFile(filename: string, fileBuffer: Buffer, prefix: string = OSS_PUBLIC_PICTURE_PATH) {
@@ -103,7 +81,7 @@ export class OssService {
                 }
             }
 
-            const autoFilename = this.generateAutoFilename(filename, ext)
+            const autoFilename = this.generateAutoFilename()
 
             // 生成唯一的文件名
             const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`

@@ -17,7 +17,7 @@
                     class="group relative py-3 text-[15px] transition-all duration-300 ease-out whitespace-nowrap outline-none flex items-center justify-center font-medium select-none"
                     :class="activeKey === 'all' ? 'text-indigo-600' : 'text-gray-500 hover:text-indigo-500'"
                 >
-                    <span>全部</span>
+                    <span>推荐</span>
                     <!-- Active Underline -->
                     <div
                         class="absolute -bottom-[1px] left-0 w-full h-[3px] rounded-t-full transition-all duration-300"

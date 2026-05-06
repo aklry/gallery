@@ -13,6 +13,17 @@
             class="flex flex-wrap gap-3 flex-1 items-center overflow-hidden transition-all duration-300 ease-in-out relative"
         >
             <button
+                @click="resetTags()"
+                class="group px-4 py-1.5 rounded-full text-[13px] transition-all duration-300 ease-out select-none cursor-pointer outline-none flex items-center"
+                :class="[
+                    !selectedTags.includes(true)
+                        ? 'bg-blue-500 text-white shadow-md shadow-blue-500/20 font-medium'
+                        : 'bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 border border-gray-100'
+                ]"
+            >
+                <span>推荐</span>
+            </button>
+            <button
                 v-for="tag in displayTags"
                 :key="tag.value"
                 @click="changeTags(tag.value, !isSelected(tag.value))"
@@ -81,5 +92,11 @@ const changeTags = (tagValue: string, _checked: boolean) => {
         selectedTags.value = selectedTags.value.map((_, i) => (i === index ? _checked : false))
     }
     emit('changeTags', tagValue, _checked)
+}
+
+const resetTags = () => {
+    if (!selectedTags.value.includes(true)) return
+    selectedTags.value = selectedTags.value.map(() => false)
+    emit('changeTags', '', false)
 }
 </script>
