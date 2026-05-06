@@ -1,8 +1,14 @@
 <template>
     <view class="page">
-        <view class="search-entry" hover-class="search-entry--hover" @tap="navigateToSearch">
-            <view class="search-entry__icon"></view>
-            <text class="search-entry__placeholder">搜索图片</text>
+        <view class="top-entry">
+            <view class="search-entry" hover-class="search-entry--hover" @tap="navigateToSearch">
+                <image class="search-entry__icon" :src="searchIcon" />
+                <text class="search-entry__placeholder">搜索您喜欢的图片</text>
+            </view>
+            <view class="message-entry" hover-class="message-entry--hover" @tap="navigateToMessages">
+                <image class="message-entry__icon" :src="bellIcon" />
+                <view v-if="hasUnread" class="message-entry__dot"></view>
+            </view>
         </view>
         <wd-tabs
             v-model="activeTab"
@@ -88,13 +94,29 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
+import { getUnreadMessages } from '@/api/message'
 import { getPictureTagCategory, recommendPictures, queryPictures } from '@/api/picture'
-import type { PictureItem } from '@/api/types'
+import type { PageRequest, PictureItem } from '@/api/types'
+import { MESSAGE_CHANGED_EVENT } from '@/constants/api'
+import { hasUnreadMessages } from '@/pages/message/core/state'
 import { appendWaterfallItems, type WaterfallColumns } from './waterfall'
+
+function buildDataUri(svg: string) {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+const searchIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`
+const searchIcon = buildDataUri(searchIconSvg)
+
+const bellIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>`
+const bellIcon = buildDataUri(bellIconSvg)
 
 const PAGE_SIZE = 12
 const COLUMN_WIDTH_RPX = 342
+const UNREAD_QUERY: PageRequest = {
+    current: '1',
+    pageSize: '1'
+}
 
 const categories = ref<string[]>([])
 const selectedCategory = ref('')
@@ -107,6 +129,7 @@ const loading = ref(false)
 const isFirstLoad = ref(true)
 const loadError = ref('')
 const loadedImages = ref<Record<string, boolean>>({})
+const hasUnread = ref(false)
 
 function onImageLoad(id: string | number) {
     loadedImages.value[String(id)] = true
@@ -145,6 +168,15 @@ async function loadCategories() {
         categories.value = Array.isArray(result.categoryList) ? result.categoryList.filter(Boolean) : []
     } catch {
         // Silently fail - categories are non-critical
+    }
+}
+
+async function refreshUnreadState() {
+    try {
+        const result = await getUnreadMessages(UNREAD_QUERY)
+        hasUnread.value = hasUnreadMessages(result.total)
+    } catch {
+        hasUnread.value = false
     }
 }
 
@@ -249,18 +281,34 @@ function navigateToSearch() {
     })
 }
 
+function navigateToMessages() {
+    uni.navigateTo({
+        url: '/pages/message/index'
+    })
+}
+
 function getErrorMessage(error: unknown) {
     if (error instanceof Error && error.message) return error.message
     return '图片加载失败，请稍后重试'
 }
 
+function handleMessageChanged() {
+    void refreshUnreadState()
+}
+
 onLoad(() => {
+    uni.$on(MESSAGE_CHANGED_EVENT, handleMessageChanged)
+    void refreshUnreadState()
     void refreshPage()
+})
+
+onShow(() => {
+    void refreshUnreadState()
 })
 
 onPullDownRefresh(async () => {
     try {
-        await refreshPage()
+        await Promise.all([refreshPage(), refreshUnreadState()])
     } finally {
         uni.stopPullDownRefresh()
     }
@@ -268,6 +316,10 @@ onPullDownRefresh(async () => {
 
 onReachBottom(() => {
     void loadPictures()
+})
+
+onUnload(() => {
+    uni.$off(MESSAGE_CHANGED_EVENT, handleMessageChanged)
 })
 </script>
 

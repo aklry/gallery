@@ -10,6 +10,24 @@ export interface PageResult<T> {
     total: number
 }
 
+export type MessageStatus = 'UNREAD' | 'READ'
+
+export type MessageType = 'PICTURE_REVIEW' | 'SPACE_JOIN_SUCCESS' | 'SPACE_NEW_MEMBER'
+
+export interface MessageItem {
+    id: string
+    title: string
+    content: string
+    hasRead: MessageStatus
+    userId: string
+    createTime: string
+    messageType: MessageType
+    result?: number
+    bizId?: string
+    actionUrl?: string
+    extra?: string
+}
+
 export interface PictureItem {
     id: string
     url: string

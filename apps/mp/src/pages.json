@@ -36,6 +36,13 @@
             "style": {
                 "navigationBarTitleText": "搜索"
             }
+        },
+        {
+            "path": "pages/message/index",
+            "style": {
+                "navigationBarTitleText": "消息中心",
+                "enablePullDownRefresh": true
+            }
         }
     ],
     "tabBar": {

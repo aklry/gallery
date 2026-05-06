@@ -1,0 +1,388 @@
+page {
+    min-height: 100%;
+    background: var(--page-bg);
+}
+
+.page {
+    min-height: 100vh;
+    padding: 24rpx 20rpx 32rpx;
+    box-sizing: border-box;
+}
+
+/* 顶部面板 - 毛玻璃质感 */
+.panel {
+    margin-bottom: 24rpx;
+    padding: 32rpx 28rpx 20rpx;
+    border-radius: 32rpx;
+    background: var(--glass-bg);
+    border: 1rpx solid var(--glass-border);
+    backdrop-filter: blur(20px);
+    box-shadow: var(--shadow-sm);
+    position: relative;
+    overflow: hidden;
+}
+
+/* 面板背景点缀光效 */
+.panel::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 200rpx;
+    height: 200rpx;
+    background: radial-gradient(circle, rgb(16 185 129 / 15%) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.panel__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20rpx;
+    margin-bottom: 24rpx;
+    position: relative;
+    z-index: 1;
+}
+
+.panel__title-wrap {
+    min-width: 0;
+}
+
+.panel__title {
+    display: block;
+    color: var(--text-primary);
+    font-size: 40rpx;
+    font-weight: 800;
+    line-height: 52rpx;
+    letter-spacing: 1rpx;
+}
+
+.panel__desc {
+    display: block;
+    margin-top: 10rpx;
+    color: var(--text-secondary);
+    font-size: 24rpx;
+    line-height: 34rpx;
+}
+
+.panel__action {
+    flex-shrink: 0;
+    padding: 14rpx 28rpx;
+    border-radius: 999rpx;
+    background: linear-gradient(135deg, rgb(16 185 129 / 15%), rgb(5 150 105 / 15%));
+    color: #059669;
+    font-size: 26rpx;
+    font-weight: 600;
+    line-height: 36rpx;
+    transition: all 0.25s ease;
+}
+
+.panel__action--hover {
+    transform: scale(0.96);
+    background: linear-gradient(135deg, rgb(16 185 129 / 20%), rgb(5 150 105 / 20%));
+}
+
+.panel__action--disabled {
+    background: rgb(148 163 184 / 12%);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.message-tabs {
+    --wot-tabs-nav-bg: transparent;
+    --wot-tabs-nav-line-color: #10b981;
+    --wot-tabs-active-color: #10b981;
+    --wot-tabs-inactive-color: var(--text-tertiary);
+
+    position: relative;
+    z-index: 1;
+}
+
+:deep(.wd-tabs__line) {
+    background: linear-gradient(90deg, #34d399, #10b981) !important;
+    border-radius: 6rpx;
+    height: 6rpx !important;
+    bottom: 8rpx !important;
+}
+
+.message-scroll {
+    height: calc(100vh - 260rpx);
+}
+
+.message-list {
+    padding-bottom: 28rpx;
+}
+
+/* 消息列表初始渲染动画 */
+@keyframes fade-in-up {
+    from {
+        opacity: 0;
+        transform: translateY(20rpx);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.message-card {
+    margin-bottom: 20rpx;
+    padding: 30rpx 28rpx;
+    border-radius: 28rpx;
+    background: var(--card-bg);
+    border: 1rpx solid var(--border-light);
+    box-shadow: var(--shadow-sm);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: fade-in-up 0.5s ease backwards;
+}
+
+/* 为前几个卡片添加延迟渲染，形成错落有致的效果 */
+@for $i from 1 through 5 {
+    .message-card:nth-child(#{$i}) {
+        animation-delay: #{$i * 0.08}s;
+    }
+}
+
+.message-card--hover {
+    transform: translateY(-4rpx) scale(1.01);
+    box-shadow: var(--shadow-md);
+    background: var(--card-bg-secondary);
+}
+
+/* 未读消息 - 侧边渐变条 */
+.message-card--unread {
+    position: relative;
+    border-color: transparent;
+    background: linear-gradient(to right, var(--card-bg), var(--card-bg)) padding-box,
+                linear-gradient(135deg, rgb(16 185 129 / 60%), transparent 40%) border-box;
+    border: 1rpx solid transparent;
+}
+
+.message-card--unread::before {
+    content: '';
+    position: absolute;
+    left: 28rpx;
+    top: 36rpx;
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 10rpx rgb(16 185 129 / 60%);
+}
+
+.message-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18rpx;
+}
+
+.message-card__tag {
+    padding: 6rpx 20rpx;
+    border-radius: 12rpx;
+    background: var(--attr-green-bg);
+    color: #059669;
+    font-size: 22rpx;
+    font-weight: 700;
+    line-height: 28rpx;
+
+    /* 如果是未读，给 tag 腾出左边红点的位置 */
+    .message-card--unread & {
+        margin-left: 24rpx;
+    }
+}
+
+/* 根据不同类型的标签可以扩充颜色体系 */
+.tag-system {
+    background: var(--attr-blue-bg);
+    color: #2563eb;
+}
+
+.tag-review {
+    background: var(--attr-yellow-bg);
+    color: #d97706;
+}
+
+.message-card__time {
+    color: var(--text-muted);
+    font-size: 24rpx;
+    line-height: 30rpx;
+}
+
+.message-card__title {
+    display: block;
+    margin-top: 20rpx;
+    color: var(--text-primary);
+    font-size: 32rpx;
+    font-weight: 800;
+    line-height: 44rpx;
+}
+
+.message-card__content {
+    display: block;
+    margin-top: 12rpx;
+    color: var(--text-secondary);
+    font-size: 28rpx;
+    line-height: 42rpx;
+}
+
+/* 状态组件（加载、空、错误） */
+.state,
+.login-state {
+    min-height: 60vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fade-in-up 0.6s ease;
+}
+
+.state {
+    flex-direction: column;
+    text-align: center;
+    padding: 0 48rpx;
+}
+
+.state__title {
+    color: var(--text-primary);
+    font-size: 34rpx;
+    font-weight: 700;
+    line-height: 48rpx;
+}
+
+.state__desc {
+    margin-top: 16rpx;
+    color: var(--text-secondary);
+    font-size: 28rpx;
+    line-height: 40rpx;
+}
+
+.state__button {
+    margin-top: 40rpx;
+    padding: 20rpx 48rpx;
+    border-radius: 999rpx;
+    background: var(--glass-bg);
+    border: 1rpx solid var(--glass-border);
+    color: var(--text-primary);
+    font-size: 28rpx;
+    font-weight: 600;
+    line-height: 40rpx;
+    box-shadow: var(--shadow-sm);
+    transition: all 0.2s ease;
+}
+
+.state__button:active {
+    transform: scale(0.96);
+    background: var(--card-bg-secondary);
+}
+
+/* 极致高级的未登录引导卡片 */
+.login-state {
+    padding: 0 16rpx;
+}
+
+.login-card {
+    width: 100%;
+    padding: 80rpx 48rpx;
+    border-radius: 48rpx;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    border: 1rpx solid var(--glass-border);
+    box-shadow: 0 24rpx 60rpx rgb(15 23 42 / 6%);
+}
+
+.login-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 300rpx;
+    background: radial-gradient(circle at 50% 0, rgb(52 211 153 / 15%), transparent 60%);
+    pointer-events: none;
+}
+
+.login-card__icon-wrapper {
+    width: 140rpx;
+    height: 140rpx;
+    margin: 0 auto 40rpx;
+    border-radius: 40rpx;
+    background: linear-gradient(135deg, #a7f3d0, #10b981);
+    box-shadow: 0 20rpx 40rpx rgb(16 185 129 / 20%), inset 0 4rpx 8rpx rgb(255 255 255 / 40%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    animation: floating 4s ease-in-out infinite;
+}
+
+@keyframes floating {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10rpx); }
+}
+
+.login-card__icon {
+    width: 72rpx;
+    height: 72rpx;
+    color: #fff;
+}
+
+.login-card__title {
+    display: block;
+    color: var(--text-primary);
+    font-size: 40rpx;
+    font-weight: 800;
+    line-height: 56rpx;
+    letter-spacing: 1rpx;
+}
+
+.login-card__desc {
+    display: block;
+    margin-top: 16rpx;
+    color: var(--text-tertiary);
+    font-size: 28rpx;
+    line-height: 42rpx;
+    padding: 0 20rpx;
+}
+
+.login-card__button {
+    margin-top: 60rpx;
+    height: 96rpx;
+    border: none;
+    border-radius: 999rpx;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff;
+    font-size: 32rpx;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 16rpx 32rpx rgb(16 185 129 / 25%);
+    transition: all 0.3s ease;
+}
+
+.login-card__button::after {
+    border: none;
+}
+
+.login-card__button:active {
+    transform: scale(0.96) translateY(4rpx);
+    box-shadow: 0 8rpx 16rpx rgb(16 185 129 / 15%);
+}
+
+.footer {
+    padding: 32rpx 0 24rpx;
+    color: var(--text-muted);
+    font-size: 26rpx;
+    line-height: 36rpx;
+    text-align: center;
+}
+
+.footer--hover {
+    color: var(--text-secondary);
+}
+

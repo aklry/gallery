@@ -7,3 +7,4 @@ export const API_NOT_LOGIN_CODE = 40100
 export const API_NOT_AUTH_CODE = 40101
 
 export const AUTH_EXPIRED_EVENT = 'auth:expired'
+export const MESSAGE_CHANGED_EVENT = 'message:changed'
