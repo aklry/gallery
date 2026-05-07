@@ -49,6 +49,7 @@ import { DeleteRequest } from '@shared/common/delete.dto'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { UploadAvatarVo } from './vo/upload-avatar.vo'
 import { PermissionKit } from '@identity/permission/permission.guard'
+import { PointsService } from '@identity/points/points.service'
 @Controller({
     path: 'user',
     version
@@ -57,7 +58,8 @@ export class UserController {
     constructor(
         private readonly userService: UserService,
         private readonly responseService: ResponseService,
-        private readonly permissionKit: PermissionKit
+        private readonly permissionKit: PermissionKit,
+        private readonly pointsService: PointsService
     ) {}
 
     @Post('/register')
@@ -65,6 +67,7 @@ export class UserController {
     @ApiOperation({ summary: '用户注册' })
     async userRegister(@Req() req: Request, @Body(new ValidationPipe()) userRegisterDto: UserRegisterDto) {
         const data = await this.userService.userRegister(req, userRegisterDto)
+        this.pointsService.grantRegisterBonus(data).catch(() => {})
         return this.responseService.success(data)
     }
 
@@ -76,6 +79,7 @@ export class UserController {
         @Body(new ValidationPipe()) userRegisterByEmailDto: UserRegisterByEmailDto
     ) {
         const data = await this.userService.userRegisterByEmail(req, userRegisterByEmailDto)
+        this.pointsService.grantRegisterBonus(data).catch(() => {})
         return this.responseService.success(data)
     }
 

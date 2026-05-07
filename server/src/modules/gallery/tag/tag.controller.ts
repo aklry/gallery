@@ -6,6 +6,7 @@ import { AuthGuard } from '@identity/auth/auth.guard'
 import { ApiOperation, ApiResponse } from '@nestjs/swagger'
 import { AiCreateTagVo } from './vo'
 import { ResponseService } from '@core/response/response.service'
+import { PointsService } from '@identity/points/points.service'
 import { Request } from 'express'
 
 @Controller({
@@ -15,7 +16,8 @@ import { Request } from 'express'
 export class TagController {
     constructor(
         private readonly tagService: TagService,
-        private readonly response: ResponseService
+        private readonly response: ResponseService,
+        private readonly pointsService: PointsService
     ) {}
 
     @Post('ai-create')
@@ -24,7 +26,9 @@ export class TagController {
     @ApiResponse({ type: AiCreateTagVo })
     async aiCreateTag(@Body(new ValidationPipe()) aiCreateTagDto: AiCreateTagDto, @Req() req: Request) {
         const user = req.session.user
-        const res = await this.tagService.aiCreateTag(aiCreateTagDto, user)
+        const res = await this.pointsService.withPointsDeduction(user.id, 5, user.userRole, () =>
+            this.tagService.aiCreateTag(aiCreateTagDto, user)
+        )
         return this.response.success(res)
     }
 }

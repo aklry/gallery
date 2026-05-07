@@ -21,8 +21,13 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
                 text: text.value
             })
             if (res.code === 1) {
+                message.info('已扣除 5 积分')
                 taskId.value = res.data.output.task_id
                 startPolling()
+            } else if (res.code === 40002) {
+                loading.value = false
+                message.warning('积分不足，请签到或明日再来')
+                clear()
             } else {
                 loading.value = false
                 clear()

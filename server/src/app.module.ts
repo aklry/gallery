@@ -31,6 +31,7 @@ import { PictureDownloadModule } from '@gallery/download/picture-download.module
 import { TagModule } from '@gallery/tag/tag.module'
 import { AiModule } from '@infra/ai/ai.module'
 import { SpaceInviteModule } from '@space/invite/space-invite.module'
+import { PointsModule } from '@identity/points/points.module'
 import { loadYamlConfig } from '@core/config/yaml-config'
 import { envConfigSchema } from '@core/config/env-config'
 
@@ -71,7 +72,8 @@ const session = sessionModule as unknown as (options?: sessionModule.SessionOpti
         PictureDownloadModule,
         TagModule,
         AiModule,
-        SpaceInviteModule
+        SpaceInviteModule,
+        PointsModule
     ],
     controllers: [AppController],
     providers: [AppService]

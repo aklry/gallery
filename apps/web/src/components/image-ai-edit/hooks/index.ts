@@ -28,11 +28,14 @@ export const useImageAiEdit = (props: ImageAiEditProps) => {
                 url: picture.value.url
             })
             if (res.code === 1 && res.data) {
+                message.info('已扣除 5 积分')
                 resultImages.value = res.data
                 if (res.data.length > 0) {
                     selectedImageUrl.value = res.data[0]
                 }
                 message.success('AI 编辑完成')
+            } else if (res.code === 40002) {
+                message.warning('积分不足，请签到或明日再来')
             } else {
                 message.error(res.message || '生成失败')
             }

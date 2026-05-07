@@ -159,7 +159,7 @@ const useRegister = () => {
                 },
                 onBizResultCallback: (bizResult: boolean) => {
                     if (bizResult === true && currentAction === 'register') {
-                        message.success('注册成功')
+                        message.success('注册成功，获得 10 积分')
                         router.push('/user/login')
                     }
                 },

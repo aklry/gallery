@@ -228,3 +228,34 @@ model picture_tag {
   @@index([pictureId], map: "idx_fk_pictureId")
   @@index([tagId], map: "idx_fk_tagId")
 }
+
+model user_points {
+  id         String   @id @default(cuid())
+  userId     String   @unique(map: "uk_user_points_userId") @db.VarChar(256)
+  balance    Int      @default(0)
+  createTime DateTime @default(now()) @db.DateTime(0)
+  updateTime DateTime @default(now()) @db.DateTime(0)
+  isDelete   Int      @default(0) @db.TinyInt
+
+  @@index([userId], map: "idx_user_points_userId")
+}
+
+model points_record {
+  id          String            @id @default(cuid())
+  userId      String            @db.VarChar(256)
+  type        PointsRecordType
+  amount      Int
+  description String            @db.VarChar(256)
+  bizId       String?           @db.VarChar(256)
+  createTime  DateTime          @default(now()) @db.DateTime(0)
+  isDelete    Int               @default(0) @db.TinyInt
+
+  @@index([userId, createTime], map: "idx_points_record_userId_createTime")
+  @@index([userId, type], map: "idx_points_record_userId_type")
+}
+
+enum PointsRecordType {
+  REGISTER_BONUS
+  DAILY_SIGN_IN
+  AI_DEDUCTION
+}

@@ -13,6 +13,7 @@ import * as pictureCollection from './pictureCollection'
 import * as pictureLike from './pictureLike'
 import * as pictureDownload from './pictureDownload'
 import * as spaceInvite from './spaceInvite'
+import * as points from './points'
 export default {
     user,
     picture,
@@ -24,5 +25,6 @@ export default {
     pictureCollection,
     pictureLike,
     pictureDownload,
-    spaceInvite
+    spaceInvite,
+    points
 }

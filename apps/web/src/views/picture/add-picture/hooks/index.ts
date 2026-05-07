@@ -208,8 +208,11 @@ const useAddPicture = () => {
                 picId: picture.value?.id as string
             })
             if (res.code === 1 && Array.isArray(res.data) && res.data.length > 0) {
+                message.info('已扣除 5 积分')
                 mergeTags(res.data)
                 message.success('AI 标签提取成功！')
+            } else if (res.code === 40002) {
+                message.warning('积分不足，请签到或明日再来')
             } else {
                 message.info('AI 未能识别出新标签')
             }

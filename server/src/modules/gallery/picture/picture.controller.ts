@@ -57,6 +57,7 @@ import { PermissionGuard } from '@identity/permission/permission.guard'
 import { AiEditPictureDto, AiGeneratePictureDto } from '@infra/ai/dto'
 import { RawResponse } from '@shared/interceptors'
 import { AiEditPictureVo } from '@infra/ai/vo'
+import { PointsService } from '@identity/points/points.service'
 
 @Controller({
     path: 'picture',
@@ -65,7 +66,8 @@ import { AiEditPictureVo } from '@infra/ai/vo'
 export class PictureController {
     constructor(
         private readonly pictureService: PictureService,
-        private readonly responseService: ResponseService
+        private readonly responseService: ResponseService,
+        private readonly pointsService: PointsService
     ) {}
 
     @Post('/list/page')
@@ -282,7 +284,12 @@ export class PictureController {
         @Body(new ValidationPipe()) aiExpandPictureDto: AiExpandPictureDto,
         @Req() req: Request
     ) {
-        const result = await this.pictureService.createAiExpandPictureTask(aiExpandPictureDto, req)
+        const result = await this.pointsService.withPointsDeduction(
+            req.session.user.id,
+            5,
+            req.session.user.userRole,
+            () => this.pictureService.createAiExpandPictureTask(aiExpandPictureDto, req)
+        )
         return this.responseService.success(result)
     }
 
@@ -308,8 +315,16 @@ export class PictureController {
             }
         }
     })
-    async getGenerateImageTask(@Body(new ValidationPipe()) aiGeneratePictureDto: AiGeneratePictureDto) {
-        const result = await this.pictureService.getGenerateImageTask(aiGeneratePictureDto)
+    async getGenerateImageTask(
+        @Body(new ValidationPipe()) aiGeneratePictureDto: AiGeneratePictureDto,
+        @Req() req: Request
+    ) {
+        const result = await this.pointsService.withPointsDeduction(
+            req.session.user.id,
+            5,
+            req.session.user.userRole,
+            () => this.pictureService.getGenerateImageTask(aiGeneratePictureDto)
+        )
         return this.responseService.success(result)
     }
 
@@ -334,7 +349,12 @@ export class PictureController {
     @ApiResponse({ type: AiEditPictureVo })
     @ApiOperation({ summary: 'ai编辑图片' })
     async aiEditPicture(@Body(new ValidationPipe()) aiEditPictureDto: AiEditPictureDto, @Req() req: Request) {
-        const result = await this.pictureService.aiEditPicture(aiEditPictureDto, req)
+        const result = await this.pointsService.withPointsDeduction(
+            req.session.user.id,
+            5,
+            req.session.user.userRole,
+            () => this.pictureService.aiEditPicture(aiEditPictureDto, req)
+        )
         return this.responseService.success(result)
     }
 }

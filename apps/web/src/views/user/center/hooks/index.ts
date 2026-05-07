@@ -7,6 +7,7 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { pictureCollectionControllerFavoritePictureCollectionV1 } from '@/api/pictureCollection'
 import { pictureLikeControllerLikePictureV1 } from '@/api/pictureLike'
+import { pointsControllerGetBalanceV1, pointsControllerSignInV1 } from '@/api/points'
 
 type ActionTabKey = 'likes' | 'collections'
 
@@ -52,6 +53,9 @@ const useUserCenter = () => {
         userProfile: '',
         userPassword: ''
     })
+    const pointsBalance = ref(0)
+    const signInLoading = ref(false)
+    const hasSignedIn = ref(false)
 
     const isAdmin = computed(() => userInfo.value.userRole === 'admin')
     const currentTabState = computed(() => actionTabs[activeTab.value])
@@ -221,6 +225,41 @@ const useUserCenter = () => {
         router.push('/user/login')
     }
 
+    const fetchBalance = async () => {
+        try {
+            const res = await pointsControllerGetBalanceV1()
+            if (res.code === 1) {
+                pointsBalance.value = res.data.balance
+                hasSignedIn.value = res.data.hasSignedIn
+            }
+        } catch (e) {
+            console.log(e)
+        }
+    }
+
+    const handleSignIn = async () => {
+        signInLoading.value = true
+        try {
+            const res = await pointsControllerSignInV1()
+            if (res.code === 1) {
+                if (res.data.points > 0) {
+                    pointsBalance.value += res.data.points
+                    hasSignedIn.value = true
+                    message.success(`${res.data.message} +${res.data.points}积分`)
+                } else {
+                    hasSignedIn.value = true
+                    message.info(res.data.message)
+                }
+            } else {
+                message.error(res.message || '签到失败')
+            }
+        } catch {
+            message.error('签到失败')
+        } finally {
+            signInLoading.value = false
+        }
+    }
+
     watch(
         userInfo,
         () => {
@@ -230,7 +269,7 @@ const useUserCenter = () => {
     )
 
     onMounted(async () => {
-        await Promise.all([fetchActionStats(), fetchActionList('likes')])
+        await Promise.all([fetchActionStats(), fetchActionList('likes'), fetchBalance()])
     })
 
     return {
@@ -244,6 +283,9 @@ const useUserCenter = () => {
         currentTabState,
         currentTabTitle,
         currentTabDescription,
+        pointsBalance,
+        signInLoading,
+        hasSignedIn,
         handleOk,
         handleUploadSuccess,
         handleEdit,
@@ -253,7 +295,8 @@ const useUserCenter = () => {
         handlePageChange,
         handleViewPicture,
         handleRemoveAction,
-        handleRefreshCurrentTab
+        handleRefreshCurrentTab,
+        handleSignIn
     }
 }
 

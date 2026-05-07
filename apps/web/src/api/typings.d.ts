@@ -1668,4 +1668,90 @@ declare namespace API {
         /** 总数 */
         total: number
     }
+
+    type PointsBalanceVo = {
+        /** 状态码 */
+        code: number
+        /** 消息 */
+        message: string
+        /** 数据 */
+        data: PointsBalanceModel
+        /** 时间戳 */
+        timestamp: string
+        /** 路径 */
+        path: string
+    }
+
+    type PointsBalanceModel = {
+        /** 积分余额 */
+        balance: number
+        /** 今日是否已签到 */
+        hasSignedIn: boolean
+    }
+
+    type SignInVo = {
+        /** 状态码 */
+        code: number
+        /** 消息 */
+        message: string
+        /** 数据 */
+        data: SignInModel
+        /** 时间戳 */
+        timestamp: string
+        /** 路径 */
+        path: string
+    }
+
+    type SignInModel = {
+        /** 获得积分 */
+        points: number
+        /** 消息 */
+        message: string
+    }
+
+    type PointsRecordPageVo = {
+        /** 状态码 */
+        code: number
+        /** 消息 */
+        message: string
+        /** 数据 */
+        data: PointsRecordPageModel
+        /** 时间戳 */
+        timestamp: string
+        /** 路径 */
+        path: string
+    }
+
+    type PointsRecordPageModel = {
+        /** 积分记录列表 */
+        list: PointsRecordModel[]
+        /** 总数 */
+        total: number
+    }
+
+    type PointsRecordModel = {
+        /** 记录ID */
+        id: string
+        /** 用户ID */
+        userId: string
+        /** 类型 */
+        type: string
+        /** 积分变动数量 */
+        amount: number
+        /** 描述 */
+        description: string
+        /** 业务ID */
+        bizId: string
+        /** 创建时间 */
+        createTime: string
+    }
+
+    type QueryPointsRecordDto = {
+        /** 当前页 */
+        current: string
+        /** 每页条数 */
+        pageSize: string
+        /** 积分记录类型 */
+        type?: string
+    }
 }

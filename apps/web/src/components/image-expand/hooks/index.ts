@@ -67,11 +67,16 @@ export const useImageExpand = (props: ImageExpandProps) => {
                 }
             })
             if (res.code === 1) {
+                message.info('已扣除 5 积分')
                 message.success('生成中,请耐心等待')
                 taskId.value = res.data.output.task_id
                 startPolling()
+            } else if (res.code === 40002) {
+                loading.value = false
+                message.warning('积分不足，请签到或明日再来')
             }
         } catch (error) {
+            loading.value = false
             message.error('生成失败')
         }
     }
