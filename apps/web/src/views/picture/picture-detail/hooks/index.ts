@@ -169,7 +169,7 @@ const usePictureDetail = (id: string) => {
             router.replace({ query })
         }
     })
-    const handleCollect = async (pictureId: string, userId: string) => {
+    const handleCollect = async (pictureId: string) => {
         if (!userStore.loginUser.id) {
             message.info('请先登录')
             return
