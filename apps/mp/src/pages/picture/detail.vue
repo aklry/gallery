@@ -130,36 +130,42 @@
             <!-- 底部悬浮操作栏 -->
             <view class="floating-action-bar">
                 <view class="bar-content glass-effect">
-                    <button
-                        class="action-btn"
-                        :class="{ 'is-active': picture.isLike }"
-                        hover-class="action-btn--hover"
-                        :loading="likeLoading"
-                        @tap="handleLike"
-                    >
-                        <view class="action-icon-wrap" :class="{ 'bg-red': picture.isLike }">
-                            <image class="action-icon" :src="picture.isLike ? heartFilledIcon : heartIcon" />
-                        </view>
-                        <text class="action-text" :class="{ 'text-red': picture.isLike }">{{
-                            formatCount(picture.likeNumber) || '点赞'
-                        }}</text>
-                    </button>
-                    <button
-                        class="action-btn"
-                        :class="{ 'is-active': picture.isCollect }"
-                        hover-class="action-btn--hover"
-                        :loading="favoriteLoading"
-                        @tap="handleFavorite"
-                    >
-                        <view class="action-icon-wrap" :class="{ 'bg-green': picture.isCollect }">
-                            <image class="action-icon" :src="picture.isCollect ? bookmarkFilledIcon : bookmarkIcon" />
-                        </view>
-                        <text class="action-text" :class="{ 'text-green': picture.isCollect }">{{
-                            formatCount(picture.collectionNumber) || '收藏'
-                        }}</text>
-                    </button>
+                    <template v-if="!isOwner">
+                        <button
+                            class="action-btn"
+                            :class="{ 'is-active': picture.isLike }"
+                            hover-class="action-btn--hover"
+                            :loading="likeLoading"
+                            @tap="handleLike"
+                        >
+                            <view class="action-icon-wrap" :class="{ 'bg-red': picture.isLike }">
+                                <image class="action-icon" :src="picture.isLike ? heartFilledIcon : heartIcon" />
+                            </view>
+                            <text class="action-text" :class="{ 'text-red': picture.isLike }">{{
+                                formatCount(picture.likeNumber) || '点赞'
+                            }}</text>
+                        </button>
+                        <button
+                            class="action-btn"
+                            :class="{ 'is-active': picture.isCollect }"
+                            hover-class="action-btn--hover"
+                            :loading="favoriteLoading"
+                            @tap="handleFavorite"
+                        >
+                            <view class="action-icon-wrap" :class="{ 'bg-green': picture.isCollect }">
+                                <image
+                                    class="action-icon"
+                                    :src="picture.isCollect ? bookmarkFilledIcon : bookmarkIcon"
+                                />
+                            </view>
+                            <text class="action-text" :class="{ 'text-green': picture.isCollect }">{{
+                                formatCount(picture.collectionNumber) || '收藏'
+                            }}</text>
+                        </button>
+                    </template>
                     <button
                         class="primary-btn"
+                        :class="{ 'primary-btn--full': isOwner }"
                         hover-class="primary-btn--hover"
                         :loading="downloadLoading"
                         @tap="handleDownload"
@@ -174,11 +180,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getPictureDetail } from '@/api/picture'
 import { likePicture, favoritePicture, recordPictureDownload, recordPictureView } from '@/api/interaction'
-import type { PictureDetail, UserActionStatus } from '@/api/types'
+import type { PictureDetail, UserActionStatus, UserInfo } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { saveBrowseHistoryItem } from '@/services/browse-history'
@@ -227,6 +233,11 @@ const likeLoading = ref(false)
 const favoriteLoading = ref(false)
 const downloadLoading = ref(false)
 const pictureId = ref('')
+const loginUser = ref<UserInfo | null>(null)
+
+const isOwner = computed(() => {
+    return Boolean(loginUser.value?.id && picture.value?.user?.id && loginUser.value.id === picture.value.user.id)
+})
 
 // 获取详情
 async function fetchDetail() {
@@ -237,7 +248,10 @@ async function fetchDetail() {
     isLoginRequired.value = false
 
     try {
-        picture.value = await getPictureDetail(pictureId.value)
+        const [detail, user] = await Promise.allSettled([getPictureDetail(pictureId.value), getLoginUser()])
+        if (user.status === 'fulfilled') loginUser.value = user.value
+        if (detail.status === 'rejected') throw detail.reason
+        picture.value = detail.value
         saveBrowseHistoryItem(picture.value)
         void recordPictureViewForDetail(picture.value, recordPictureView)
     } catch (err: any) {

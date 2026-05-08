@@ -63,6 +63,48 @@ page {
     gap: 32rpx;
 }
 
+/* 来源切换 Tab */
+.source-tabs {
+    display: flex;
+    gap: 16rpx;
+    padding: 8rpx;
+    background: rgb(255 255 255 / 60%);
+    backdrop-filter: blur(20px);
+    border-radius: 28rpx;
+    border: 1rpx solid rgb(255 255 255 / 50%);
+    box-shadow: 0 4rpx 16rpx rgb(15 23 42 / 4%);
+}
+
+.source-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10rpx;
+    padding: 22rpx 0;
+    border-radius: 22rpx;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.source-tab--active {
+    background: linear-gradient(135deg, #10b981, #059669);
+    box-shadow: 0 8rpx 24rpx rgb(16 185 129 / 25%);
+}
+
+.source-tab__icon {
+    font-size: 28rpx;
+}
+
+.source-tab__text {
+    font-size: 26rpx;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.source-tab--active .source-tab__text {
+    color: #fff;
+}
+
 .upload-card {
     position: relative;
     min-height: 620rpx;
@@ -204,6 +246,186 @@ page {
 .panel {
     padding: 44rpx 36rpx 48rpx;
     border-radius: 48rpx;
+}
+
+/* AI 文生图卡片 */
+.ai-generate-card {
+    border-radius: 48rpx;
+    overflow: hidden;
+    background: rgb(255 255 255 / 75%);
+    backdrop-filter: blur(20px);
+    border: 1rpx solid rgb(255 255 255 / 50%);
+    box-shadow:
+        0 4rpx 10rpx rgb(0 0 0 / 2%),
+        0 24rpx 60rpx rgb(15 23 42 / 8%);
+}
+
+.ai-generate-card__input-area {
+    padding: 40rpx;
+}
+
+.ai-generate-card__prompt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20rpx;
+}
+
+.ai-generate-card__prompt-label {
+    font-size: 28rpx;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.ai-generate-card__cost {
+    font-size: 22rpx;
+    font-weight: 600;
+    color: #f59e0b;
+    background: rgb(245 158 11 / 10%);
+    padding: 6rpx 16rpx;
+    border-radius: 999rpx;
+}
+
+.ai-generate-card__textarea {
+    width: 100%;
+    height: 240rpx;
+    box-sizing: border-box;
+    padding: 28rpx;
+    border-radius: 28rpx;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 28rpx;
+    line-height: 1.6;
+    border: 2rpx solid transparent;
+    transition: all 0.2s;
+
+    &:focus {
+        border-color: #10b981;
+        background: #fff;
+        box-shadow: 0 0 0 8rpx rgb(16 185 129 / 10%);
+    }
+}
+
+.ai-generate-card__placeholder {
+    color: var(--text-muted);
+}
+
+.ai-generate-card__prompt-count {
+    display: flex;
+    justify-content: flex-end;
+    margin: 12rpx 4rpx 24rpx;
+}
+
+.ai-generate-card__count-text {
+    font-size: 22rpx;
+    color: var(--text-muted);
+}
+
+.ai-generate-card__btn {
+    width: 100%;
+    height: 100rpx;
+    line-height: 100rpx;
+    border-radius: 28rpx;
+    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+    color: #fff;
+    font-size: 30rpx;
+    font-weight: 800;
+    box-shadow: 0 12rpx 32rpx rgb(139 92 246 / 30%);
+    border: none;
+    transition: all 0.2s;
+
+    &:active {
+        transform: scale(0.96) translateY(2rpx);
+        box-shadow: 0 4rpx 12rpx rgb(139 92 246 / 20%);
+    }
+
+    &[disabled] {
+        background: #e2e8f0;
+        color: #94a3b8;
+        box-shadow: none;
+        opacity: 0.7;
+    }
+}
+
+.ai-generate-card__btn::after {
+    border: 0;
+}
+
+.ai-generate-card__loading {
+    padding: 100rpx 40rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.ai-generate-card__loading-spinner {
+    width: 80rpx;
+    height: 80rpx;
+    border-radius: 50%;
+    border: 6rpx solid rgb(139 92 246 / 20%);
+    border-top-color: #8b5cf6;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.ai-generate-card__loading-title {
+    margin-top: 32rpx;
+    font-size: 32rpx;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.ai-generate-card__loading-desc {
+    margin-top: 12rpx;
+    font-size: 24rpx;
+    color: var(--text-secondary);
+}
+
+.ai-generate-card__result {
+    position: relative;
+}
+
+.ai-generate-card__preview {
+    width: 100%;
+    height: 620rpx;
+}
+
+.ai-generate-card__actions {
+    display: flex;
+    gap: 20rpx;
+    padding: 28rpx 32rpx;
+}
+
+.ai-generate-card__action-btn {
+    flex: 1;
+    height: 88rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 24rpx;
+    font-size: 28rpx;
+    font-weight: 700;
+    transition: all 0.2s;
+
+    &:active {
+        transform: scale(0.96);
+    }
+}
+
+.ai-generate-card__action-btn--secondary {
+    background: var(--input-bg);
+    color: var(--text-secondary);
+}
+
+.ai-generate-card__action-btn--primary {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    box-shadow: 0 8rpx 20rpx rgb(16 185 129 / 25%);
 }
 
 .field + .field {
@@ -487,6 +709,24 @@ page {
     .ai-button {
         background: linear-gradient(135deg, #3730a3, #4338ca);
         color: #e0e7ff;
+    }
+
+    .source-tabs {
+        background: rgb(31 41 55 / 80%);
+        border-color: rgb(255 255 255 / 10%);
+    }
+
+    .ai-generate-card {
+        background: rgb(31 41 55 / 80%);
+        border-color: rgb(255 255 255 / 10%);
+    }
+
+    .ai-generate-card__textarea:focus {
+        background: #111827;
+    }
+
+    .ai-generate-card__action-btn--secondary {
+        background: #252836;
     }
 
     .submit-bar__content {

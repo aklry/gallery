@@ -7,7 +7,29 @@
         </view>
 
         <view class="content">
+            <!-- 图片来源切换 -->
+            <view class="source-tabs">
+                <view
+                    class="source-tab"
+                    :class="{ 'source-tab--active': imageSource === 'local' }"
+                    @tap="imageSource = 'local'"
+                >
+                    <text class="source-tab__icon">&#x1F4F7;</text>
+                    <text class="source-tab__text">本地选图</text>
+                </view>
+                <view
+                    class="source-tab"
+                    :class="{ 'source-tab--active': imageSource === 'ai' }"
+                    @tap="imageSource = 'ai'"
+                >
+                    <text class="source-tab__icon">&#x2728;</text>
+                    <text class="source-tab__text">AI 生成</text>
+                </view>
+            </view>
+
+            <!-- 本地选图 -->
             <view
+                v-if="imageSource === 'local'"
                 class="upload-card"
                 :class="{ 'upload-card--has-image': Boolean(form.previewUrl) }"
                 @tap="handlePickImage"
@@ -31,6 +53,53 @@
                         <text class="upload-card__empty-desc">从相册或拍摄中选择单张图片</text>
                     </view>
                 </template>
+            </view>
+
+            <!-- AI 文生图 -->
+            <view v-else class="ai-generate-card">
+                <view v-if="!aiGeneratedUrl && !aiGenerating" class="ai-generate-card__input-area">
+                    <view class="ai-generate-card__prompt-header">
+                        <text class="ai-generate-card__prompt-label">&#x1F3A8; 描述你想要的画面</text>
+                        <text class="ai-generate-card__cost">消耗 {{ AI_GENERATE_COST }} 积分</text>
+                    </view>
+                    <textarea
+                        v-model.trim="aiPrompt"
+                        class="ai-generate-card__textarea"
+                        maxlength="300"
+                        placeholder="例如：一只在星空下奔跑的白色猫咪，水彩风格，梦幻色调"
+                        placeholder-class="ai-generate-card__placeholder"
+                    />
+                    <view class="ai-generate-card__prompt-count">
+                        <text class="ai-generate-card__count-text">{{ aiPrompt.length }}/300</text>
+                    </view>
+                    <button class="ai-generate-card__btn" :disabled="!aiPrompt.trim()" @tap="handleAiGenerate">
+                        生成图片 (-{{ AI_GENERATE_COST }}积分)
+                    </button>
+                </view>
+
+                <view v-if="aiGenerating" class="ai-generate-card__loading">
+                    <view class="ai-generate-card__loading-spinner"></view>
+                    <text class="ai-generate-card__loading-title">AI 正在创作中...</text>
+                    <text class="ai-generate-card__loading-desc">通常需要 10-30 秒，请耐心等待</text>
+                </view>
+
+                <view v-if="aiGeneratedUrl && !aiGenerating" class="ai-generate-card__result">
+                    <image class="ai-generate-card__preview" :src="aiGeneratedUrl" mode="aspectFill" />
+                    <view class="ai-generate-card__actions">
+                        <view
+                            class="ai-generate-card__action-btn ai-generate-card__action-btn--secondary"
+                            @tap="handleAiRegenerate"
+                        >
+                            重新生成
+                        </view>
+                        <view
+                            class="ai-generate-card__action-btn ai-generate-card__action-btn--primary"
+                            @tap="handleAiUseImage"
+                        >
+                            使用此图
+                        </view>
+                    </view>
+                </view>
             </view>
 
             <view class="panel">
@@ -169,7 +238,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onShow, onUnload } from '@dcloudio/uni-app'
-import { createPictureByFile, editPicture, getPictureTagCategory, uploadPicture } from '@/api/picture'
+import {
+    createPictureByFile,
+    editPicture,
+    getPictureTagCategory,
+    uploadPicture,
+    createAiGenerateTask,
+    getAiGenerateTaskResult
+} from '@/api/picture'
 import type { EditPictureParams, TagCategoryResult, UploadPictureResult } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
@@ -177,6 +253,9 @@ import { aiCreateTag } from '@/api/tag'
 import { getPointsBalance } from '@/api/point'
 
 const AI_TAG_COST = 5
+const AI_GENERATE_COST = 5
+const AI_POLL_INTERVAL = 2000
+const AI_POLL_MAX = 60
 
 interface FormState {
     filePath: string
@@ -226,6 +305,12 @@ const uploadedPictureUrls = reactive({
 const metaSaveError = ref('')
 const generateTagsLoading = ref(false)
 const customTagInput = ref('')
+
+const imageSource = ref<'local' | 'ai'>('local')
+const aiPrompt = ref('')
+const aiGenerating = ref(false)
+const aiGeneratedUrl = ref('')
+const aiTaskId = ref('')
 
 const canSubmit = computed(() => {
     return Boolean(
@@ -448,6 +533,125 @@ async function handleGenerateTags() {
     })
 }
 
+async function handleAiGenerate() {
+    if (!aiPrompt.value.trim()) {
+        uni.showToast({ title: '请输入图片描述', icon: 'none' })
+        return
+    }
+
+    await checkAuthAndExecute(async () => {
+        const { balance } = await getPointsBalance()
+        if (balance < AI_GENERATE_COST) {
+            uni.showModal({
+                title: '积分不足',
+                content: `AI 文生图需要 ${AI_GENERATE_COST} 积分，当前积分 ${balance}。签到可获取积分。`,
+                showCancel: false,
+                confirmText: '知道了',
+                confirmColor: '#10b981'
+            })
+            return
+        }
+
+        aiGenerating.value = true
+        aiGeneratedUrl.value = ''
+
+        try {
+            const task = await createAiGenerateTask(aiPrompt.value.trim())
+            const taskId = task.output.task_id
+            aiTaskId.value = taskId
+
+            const url = await pollAiGenerateTask(taskId)
+            if (url) {
+                aiGeneratedUrl.value = url
+            }
+        } catch (error) {
+            uni.showToast({
+                title: getErrorMessage(error, 'AI 生成失败'),
+                icon: 'none'
+            })
+        } finally {
+            aiGenerating.value = false
+        }
+    })
+}
+
+function pollAiGenerateTask(taskId: string): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+        let count = 0
+        const timer = setInterval(async () => {
+            count++
+            if (count > AI_POLL_MAX) {
+                clearInterval(timer)
+                reject(new Error('生成超时，请稍后重试'))
+                return
+            }
+
+            try {
+                const result = await getAiGenerateTaskResult(taskId)
+                const status = result.output.task_status
+
+                if (status === 'SUCCEEDED') {
+                    clearInterval(timer)
+                    const url = result.output.results?.[0]?.url || null
+                    resolve(url)
+                } else if (status === 'FAILED' || status === 'CANCELLED') {
+                    clearInterval(timer)
+                    reject(new Error('AI 生成失败，请重试'))
+                }
+            } catch (error) {
+                clearInterval(timer)
+                reject(error)
+            }
+        }, AI_POLL_INTERVAL)
+    })
+}
+
+function handleAiRegenerate() {
+    aiGeneratedUrl.value = ''
+    aiTaskId.value = ''
+    void handleAiGenerate()
+}
+
+async function handleAiUseImage() {
+    if (!aiGeneratedUrl.value) return
+
+    uni.showLoading({ title: '加载图片中...', mask: true })
+    try {
+        const filePath = await downloadToTempFile(aiGeneratedUrl.value)
+        form.filePath = filePath
+        form.previewUrl = aiGeneratedUrl.value
+        fileMeta.name = 'AI生成图片'
+        fileMeta.sizeText = ''
+        fileMeta.dimensionText = '1024 x 1024'
+        metaSaveError.value = ''
+        uploadedPictureId.value = ''
+        uploadedPictureUrls.url = ''
+        uploadedPictureUrls.thumbnailUrl = ''
+
+        uni.showToast({ title: '图片已就绪', icon: 'success' })
+    } catch {
+        uni.showToast({ title: '图片加载失败，请重试', icon: 'none' })
+    } finally {
+        uni.hideLoading()
+    }
+}
+
+function downloadToTempFile(url: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+        uni.downloadFile({
+            url,
+            success: res => {
+                if (res.statusCode === 200) {
+                    resolve(res.tempFilePath)
+                } else {
+                    reject(new Error('下载失败'))
+                }
+            },
+            fail: () => reject(new Error('下载失败'))
+        })
+    })
+}
+
 function validateForm() {
     if (!form.filePath) return '请先选择图片'
     if (!form.name.trim()) return '请输入标题'
@@ -554,7 +758,13 @@ async function handleSubmit() {
 
 function hasDraftContent() {
     return Boolean(
-        form.filePath || form.name.trim() || form.introduction.trim() || form.category.trim() || form.tags.length > 0
+        form.filePath ||
+            form.name.trim() ||
+            form.introduction.trim() ||
+            form.category.trim() ||
+            form.tags.length > 0 ||
+            aiPrompt.value.trim() ||
+            aiGeneratedUrl.value
     )
 }
 

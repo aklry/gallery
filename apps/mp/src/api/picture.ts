@@ -63,3 +63,24 @@ export async function createPictureByFile(
 
     return uploaded
 }
+
+export interface AiGenerateTaskResult {
+    request_id: string
+    output: {
+        task_id: string
+        task_status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
+        results?: Array<{ url: string; orig_prompt: string; actual_prompt: string }>
+        task_metrics?: { TOTAL: number; SUCCEEDED: number; FAILED: number }
+        submit_time?: string
+        end_time?: string
+    }
+    usage?: { image_count: number }
+}
+
+export function createAiGenerateTask(text: string) {
+    return http.post<AiGenerateTaskResult, { text: string }>('/api/v1/picture/ai/generate/image_task', { text })
+}
+
+export function getAiGenerateTaskResult(taskId: string) {
+    return http.get<AiGenerateTaskResult>(`/api/v1/picture/ai/generate/image/${taskId}`)
+}
