@@ -306,6 +306,115 @@ page {
     background: var(--border-color);
 }
 
+/* 签到卡片 */
+.signin-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-radius: 28rpx;
+    padding: 32rpx;
+    margin-bottom: 32rpx;
+    box-shadow: 0 8rpx 32rpx rgb(16 185 129 / 25%);
+    position: relative;
+    overflow: hidden;
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: -40rpx;
+        right: -40rpx;
+        width: 200rpx;
+        height: 200rpx;
+        border-radius: 50%;
+        background: rgb(255 255 255 / 10%);
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        bottom: -60rpx;
+        right: 80rpx;
+        width: 160rpx;
+        height: 160rpx;
+        border-radius: 50%;
+        background: rgb(255 255 255 / 6%);
+    }
+}
+
+.signin-card__left {
+    display: flex;
+    align-items: center;
+    gap: 24rpx;
+    z-index: 1;
+}
+
+.signin-card__icon-wrap {
+    width: 80rpx;
+    height: 80rpx;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 20%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+}
+
+.signin-card__coin-icon {
+    font-size: 40rpx;
+}
+
+.signin-card__info {
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+}
+
+.signin-card__title {
+    font-size: 30rpx;
+    font-weight: 700;
+    color: #fff;
+}
+
+.signin-card__desc {
+    font-size: 24rpx;
+    color: rgb(255 255 255 / 80%);
+}
+
+.signin-card__btn {
+    z-index: 1;
+    padding: 16rpx 40rpx;
+    background: #fff;
+    border-radius: 100rpx;
+    transition: all 0.2s ease;
+
+    &:active {
+        transform: scale(0.95);
+    }
+}
+
+.signin-card__btn--done {
+    background: rgb(255 255 255 / 20%);
+    backdrop-filter: blur(4px);
+}
+
+.signin-card__btn-text {
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #059669;
+}
+
+.signin-card__btn--done .signin-card__btn-text {
+    color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+    .signin-card {
+        background: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
+        box-shadow: 0 8rpx 32rpx rgb(0 0 0 / 30%);
+    }
+}
+
 /* 菜单项 */
 .menu-group {
     background: var(--card-bg);

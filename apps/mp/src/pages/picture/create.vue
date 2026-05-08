@@ -106,7 +106,7 @@
                             >
                                 <text class="ai-button__icon">🤖</text>
                                 <text class="ai-button__text">{{
-                                    generateTagsLoading ? '提取中...' : 'AI 智能提取'
+                                    generateTagsLoading ? '提取中...' : `AI 智能提取 (-${AI_TAG_COST}积分)`
                                 }}</text>
                             </view>
                         </view>
@@ -174,6 +174,9 @@ import type { EditPictureParams, TagCategoryResult, UploadPictureResult } from '
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { aiCreateTag } from '@/api/tag'
+import { getPointsBalance } from '@/api/point'
+
+const AI_TAG_COST = 5
 
 interface FormState {
     filePath: string
@@ -397,6 +400,19 @@ async function handleGenerateTags() {
     }
 
     await checkAuthAndExecute(async () => {
+        // Check user points before AI call
+        const { balance } = await getPointsBalance()
+        if (balance < AI_TAG_COST) {
+            uni.showModal({
+                title: '积分不足',
+                content: `AI 智能提取需要 ${AI_TAG_COST} 积分，当前积分 ${balance}。签到可获取积分。`,
+                showCancel: false,
+                confirmText: '知道了',
+                confirmColor: '#10b981'
+            })
+            return
+        }
+
         generateTagsLoading.value = true
         try {
             // If not uploaded yet, upload it first to get picUrl and picId
@@ -417,7 +433,7 @@ async function handleGenerateTags() {
 
             if (res && res.length > 0) {
                 mergeTags(res)
-                uni.showToast({ title: 'AI 提取成功', icon: 'success' })
+                uni.showToast({ title: `AI 提取成功 (-${AI_TAG_COST}积分)`, icon: 'success' })
             } else {
                 uni.showToast({ title: '未能识别出标签', icon: 'none' })
             }

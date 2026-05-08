@@ -38,6 +38,33 @@
                     <text class="stat-value">{{ actionStats.viewCount }}</text>
                     <text class="stat-label">浏览足迹</text>
                 </view>
+                <view class="stat-divider"></view>
+                <view class="stat-item" hover-class="stat-item--hover">
+                    <text class="stat-value">{{ signInStatus.balance }}</text>
+                    <text class="stat-label">积分</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- 签到卡片 -->
+        <view v-if="isLoggedIn" class="signin-card">
+            <view class="signin-card__left">
+                <view class="signin-card__icon-wrap">
+                    <text class="signin-card__coin-icon">&#x1FA99;</text>
+                </view>
+                <view class="signin-card__info">
+                    <text class="signin-card__title">每日签到</text>
+                    <text class="signin-card__desc">
+                        {{ signInStatus.signedIn ? '今日已签到，明天再来~' : '签到获取积分，积分可兑换 AI 功能' }}
+                    </text>
+                </view>
+            </view>
+            <view
+                class="signin-card__btn"
+                :class="{ 'signin-card__btn--done': signInStatus.signedIn }"
+                @tap="handleSignIn"
+            >
+                <text class="signin-card__btn-text">{{ signInStatus.signedIn ? '已签到' : '签到' }}</text>
             </view>
         </view>
 
@@ -134,6 +161,7 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { listPictures } from '@/api/picture'
 import { editUser, getLoginUser, logout, uploadUserAvatarFromSource } from '@/api/user'
+import { getPointsBalance, signIn as signInApi } from '@/api/point'
 import type { UserInfo } from '@/api/types'
 import { AUTH_EXPIRED_EVENT } from '@/constants/api'
 import { clearStoredCookie, RequestError } from '@/services/request'
@@ -180,6 +208,12 @@ const actionStats = reactive({
     loading: false
 })
 
+const signInStatus = reactive({
+    signedIn: false,
+    balance: 0
+})
+const signInLoading = ref(false)
+
 const isLoggedIn = computed(() => Boolean(loginUser.value?.id))
 const displayAvatar = computed(() => wechatAvatar.value || loginUser.value?.userAvatar || defaultAvatar)
 const displayName = computed(() => {
@@ -223,6 +257,9 @@ function clearLoginUser() {
     wechatNickname.value = ''
     wechatAvatar.value = ''
     resetActionData()
+    signInStatus.signedIn = false
+    signInStatus.balance = 0
+    signInLoading.value = false
 }
 
 async function refreshLoginUser() {
@@ -281,6 +318,48 @@ async function refreshActionData() {
     await fetchActionStats()
 }
 
+async function fetchSignInStatus() {
+    if (!isLoggedIn.value) {
+        signInStatus.signedIn = false
+        signInStatus.balance = 0
+        return
+    }
+
+    try {
+        const result = await getPointsBalance()
+        signInStatus.signedIn = result.hasSignedIn
+        signInStatus.balance = result.balance
+    } catch {
+        signInStatus.signedIn = false
+    }
+}
+
+async function handleSignIn() {
+    if (signInLoading.value || signInStatus.signedIn) return
+
+    const ready = await ensureLoggedInForActions()
+    if (!ready) return
+
+    signInLoading.value = true
+    try {
+        const result = await signInApi()
+        signInStatus.signedIn = true
+        signInStatus.balance += result.points
+        uni.showToast({
+            title: result.message || `签到成功 +${result.points} 积分`,
+            icon: 'success'
+        })
+    } catch (error) {
+        if (error instanceof RequestError) return
+        uni.showToast({
+            title: error instanceof Error ? error.message : '签到失败，请稍后重试',
+            icon: 'none'
+        })
+    } finally {
+        signInLoading.value = false
+    }
+}
+
 async function handleActionTabChange(tab: ActionTabKey) {
     const ready = await ensureLoggedInForActions()
     if (!ready) return
@@ -307,7 +386,7 @@ async function handleSilentLogin() {
     try {
         loginUser.value = await loginWithWechat()
         resetActionData()
-        await refreshActionData()
+        await Promise.all([refreshActionData(), fetchSignInStatus()])
         uni.showToast({
             title: '登录成功',
             icon: 'success'
@@ -431,7 +510,7 @@ function handleAuthExpired() {
 
 async function refreshUserPage() {
     await refreshLoginUser()
-    await refreshActionData()
+    await Promise.all([refreshActionData(), fetchSignInStatus()])
 }
 
 onLoad(() => {
