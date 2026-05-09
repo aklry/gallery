@@ -39,7 +39,7 @@
                     <text class="stat-label">浏览足迹</text>
                 </view>
                 <view class="stat-divider"></view>
-                <view class="stat-item" hover-class="stat-item--hover">
+                <view class="stat-item" hover-class="stat-item--hover" @tap="handlePointDetailTap">
                     <text class="stat-value">{{ signInStatus.balance }}</text>
                     <text class="stat-label">积分</text>
                 </view>
@@ -168,6 +168,7 @@ import { clearStoredCookie, RequestError } from '@/services/request'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { readBrowseHistory } from '@/services/browse-history'
 import { buildActionListUrl, type ActionTabKey } from './action-list'
+import { POINT_DETAIL_PAGE_PATH } from './point-detail'
 
 // 将 SVG 转换为 Data URI
 function buildDataUri(svg: string) {
@@ -366,6 +367,15 @@ async function handleActionTabChange(tab: ActionTabKey) {
 
     uni.navigateTo({
         url: buildActionListUrl(tab)
+    })
+}
+
+async function handlePointDetailTap() {
+    const ready = await ensureLoggedInForActions()
+    if (!ready) return
+
+    uni.navigateTo({
+        url: POINT_DETAIL_PAGE_PATH
     })
 }
 

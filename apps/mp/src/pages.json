@@ -20,6 +20,12 @@
             }
         },
         {
+            "path": "pages/user/point-detail",
+            "style": {
+                "navigationBarTitleText": "积分明细"
+            }
+        },
+        {
             "path": "pages/picture/detail",
             "style": {
                 "navigationBarTitleText": "图片详情"
