@@ -12,6 +12,7 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     const dataList = ref<API.ShowPictureModelVo[]>([])
     const total = ref<number>(0)
     const hasUserScrolled = ref(false)
+    const backToTopVisible = ref(false)
     const searchParams = reactive<API.QueryPictureDto>({
         current: '1',
         pageSize: '20',
@@ -79,6 +80,7 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         searchParams.current = '1'
         noMore.value = false
         hasUserScrolled.value = false
+        backToTopVisible.value = containerRef.value ? containerRef.value.scrollTop >= getBackToTopThreshold() : false
     }
 
     const changeTabs = (key: string) => {
@@ -126,17 +128,37 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         queryPictureBySearchText({ searchText: value })
     }
 
-    const handleContainerScroll = () => {
+    const getBackToTopThreshold = () => {
+        const viewportHeight = containerRef.value?.clientHeight || window.innerHeight
+        return Math.max(Math.round(viewportHeight * 0.45), 320)
+    }
+
+    const updateScrollState = () => {
         if (!containerRef.value) return
-        if (containerRef.value.scrollTop > 0) {
-            hasUserScrolled.value = true
-        }
+
+        const scrollTop = containerRef.value.scrollTop
+        hasUserScrolled.value = scrollTop > 0
+        backToTopVisible.value = scrollTop >= getBackToTopThreshold()
+    }
+
+    const handleContainerScroll = () => {
+        updateScrollState()
     }
 
     const loadMore = () => {
         if (isLoadingMore || noMore.value) return
         const newPage = (parseInt(searchParams.current as string, 10) + 1).toString()
         fetchData(newPage)
+    }
+
+    const scrollToTop = () => {
+        const container = containerRef.value
+        if (!container) return
+
+        container.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        })
     }
 
     const setupObserver = () => {
@@ -167,6 +189,7 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         await nextTick()
         containerRef.value?.addEventListener('scroll', handleContainerScroll)
         setupObserver()
+        updateScrollState()
     })
 
     watch([() => searchParams.category, () => searchParams.tags], ([category, tags]) => {
@@ -204,12 +227,14 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         searchParams,
         loading,
         noMore,
+        backToTopVisible,
         changeTabs,
         changeTags,
         clickPicture,
         initializeHomeFeed,
         fetchData,
-        handleSearchPicture
+        handleSearchPicture,
+        scrollToTop
     }
 }
 export default useHomeHooks

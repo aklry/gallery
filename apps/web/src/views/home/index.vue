@@ -24,7 +24,9 @@ const {
     searchParams,
     loading,
     noMore,
-    initializeHomeFeed
+    initializeHomeFeed,
+    backToTopVisible,
+    scrollToTop
 } = useHomeHooks(containerRef, sentinelRef)
 
 const displayState = computed(() =>
@@ -173,6 +175,37 @@ const handleMouseLeave = (e: MouseEvent) => {
                 <a-empty description="暂无数据" class="mt-20" />
             </template>
         </div>
+
+        <Transition name="home-back-to-top">
+            <button
+                v-show="backToTopVisible"
+                type="button"
+                class="home-back-to-top"
+                aria-label="回到顶部"
+                title="回到顶部"
+                @click="scrollToTop"
+            >
+                <svg
+                    class="home-back-to-top__rocket"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M12 2C9.5 6 8 10 8 14l4 1 4-1c0-4-1.5-8-4-11z" />
+                    <circle cx="12" cy="8.5" r="1.2" fill="currentColor" opacity="0.25" />
+                    <path d="M8 14l-3 4 2-1" />
+                    <path d="M16 14l3 4-2-1" />
+                    <g class="rocket-flame">
+                        <path class="flame-core" d="M12 15v7" />
+                        <path class="flame-outer" d="M10.5 17l1.5 5 1.5-5" />
+                    </g>
+                </svg>
+                <span class="home-back-to-top__glow" aria-hidden="true"></span>
+            </button>
+        </Transition>
     </div>
 </template>
 
