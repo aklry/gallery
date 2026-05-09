@@ -103,7 +103,7 @@ import {
     normalizeActionTabParam,
     type ActionTabKey,
     type ActionTabState
-} from './action-list'
+} from './index'
 
 const tabKeys: ActionTabKey[] = ['likes', 'collections', 'views']
 const activeActionTab = ref<ActionTabKey>('likes')

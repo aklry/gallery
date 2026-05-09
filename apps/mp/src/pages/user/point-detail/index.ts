@@ -2,7 +2,7 @@ import type { PageResult } from '@/api/types'
 import type { PointRecord } from '@/api/point'
 
 export const POINT_RECORD_PAGE_SIZE = 10
-export const POINT_DETAIL_PAGE_PATH = '/pages/user/point-detail'
+export const POINT_DETAIL_PAGE_PATH = '/pages/user/point-detail/index'
 
 export type PointAmountKind = 'income' | 'expense'
 

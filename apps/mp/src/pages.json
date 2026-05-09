@@ -14,25 +14,25 @@
             }
         },
         {
-            "path": "pages/user/action-list",
+            "path": "pages/user/action-list/index",
             "style": {
                 "navigationBarTitleText": "我的点赞"
             }
         },
         {
-            "path": "pages/user/point-detail",
+            "path": "pages/user/point-detail/index",
             "style": {
                 "navigationBarTitleText": "积分明细"
             }
         },
         {
-            "path": "pages/picture/detail",
+            "path": "pages/picture/detail/index",
             "style": {
                 "navigationBarTitleText": "图片详情"
             }
         },
         {
-            "path": "pages/picture/create",
+            "path": "pages/picture/create/index",
             "style": {
                 "navigationBarTitleText": "上传图片"
             }

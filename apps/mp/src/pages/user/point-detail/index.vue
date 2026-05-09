@@ -69,7 +69,7 @@ import {
     getPointRecordTypeText,
     hasPointRecordMore,
     normalizePointRecordPage
-} from './point-detail'
+} from './index'
 
 const recordState = reactive(createPointRecordState())
 const loginUser = ref<UserInfo | null>(null)

@@ -188,7 +188,7 @@ import type { PictureDetail, UserActionStatus, UserInfo } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { saveBrowseHistoryItem } from '@/services/browse-history'
-import { recordPictureViewForDetail } from './detail'
+import { recordPictureViewForDetail } from './index'
 
 // SVG 图标
 function buildDataUri(svg: string) {

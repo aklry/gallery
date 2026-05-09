@@ -1,7 +1,7 @@
 import type { PageResult, PictureItem, QueryPictureParams } from '../../api/types'
 
 export const ACTION_PAGE_SIZE = 6
-export const ACTION_LIST_PAGE_PATH = '/pages/user/action-list'
+export const ACTION_LIST_PAGE_PATH = '/pages/user/action-list/index'
 
 export type ActionTabKey = 'likes' | 'collections' | 'views'
 export type RemoteActionTabKey = Exclude<ActionTabKey, 'views'>
