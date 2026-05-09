@@ -790,5 +790,5 @@ onUnload(() => {
 </script>
 
 <style lang="scss" scoped>
-@import './create';
+@import './index';
 </style>

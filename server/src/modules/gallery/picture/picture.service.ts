@@ -10,7 +10,7 @@ import { UserRole } from '@identity/user/enum/user'
 import { Picture } from './entities/picture.entity'
 import { ReviewStatus } from './enum'
 import { Prisma, UserActionStatus } from '@prisma/client'
-import { ShowPictureModelVo, PictureVoModel, GetPictureVoModel, UploadPictureVoModel } from './vo'
+import { ShowPictureModelVo, PictureVoModel, GetPictureVoModel, UploadPictureVoModel, MyPictureModelVo } from './vo'
 import { RedisCacheService } from '@core/cache/cache.service'
 import { SpaceService } from '@space/core/space.service'
 import { hexToRgb, euclideanDistance, normalizeDistance } from '@shared/utils'
@@ -122,6 +122,19 @@ export class PictureService {
             likeNumber: item.likeNumber ?? 0,
             downloadNumber: item.downloadNumber ?? 0,
             collectionNumber: item.collectionNumber ?? 0
+        }
+    }
+
+    private buildMyPictureVo(item: any): MyPictureModelVo {
+        return {
+            ...this.buildShowPictureVo(item),
+            userId: item.userId,
+            spaceId: item.spaceId,
+            createTime: item.createTime.toISOString(),
+            editTime: item.editTime.toISOString(),
+            reviewStatus: item.reviewStatus,
+            reviewTime: item.reviewTime.toISOString(),
+            reviewMessage: item.reviewMessage
         }
     }
 
@@ -645,6 +658,38 @@ export class PictureService {
         }))
         return {
             list: result,
+            total
+        }
+    }
+
+    async getMyPictureByPageVo(queryPictureDto: QueryPictureDto, req: Request) {
+        const loginUser = req.session?.user
+        if (!loginUser?.id) {
+            throw new BusinessException('未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
+        }
+
+        const { current = '1', pageSize = '10' } = queryPictureDto
+        if (Number(pageSize) > 20) {
+            throw new BusinessException(BusinessStatus.OPERATION_ERROR.message, BusinessStatus.OPERATION_ERROR.code)
+        }
+
+        const where: Prisma.pictureWhereInput = {
+            userId: loginUser.id,
+            isDelete: 0
+        }
+
+        const [data, total] = await Promise.all([
+            this.prismaService.picture.findMany({
+                where,
+                orderBy: { createTime: 'desc' },
+                skip: (Number(current) - 1) * Number(pageSize),
+                take: Number(pageSize)
+            }),
+            this.prismaService.picture.count({ where })
+        ])
+
+        return {
+            list: data.map(item => this.buildMyPictureVo(item)),
             total
         }
     }

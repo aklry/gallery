@@ -20,6 +20,13 @@
             }
         },
         {
+            "path": "pages/user/my-pictures/index",
+            "style": {
+                "navigationBarTitleText": "我的发布",
+                "enablePullDownRefresh": true
+            }
+        },
+        {
             "path": "pages/user/point-detail/index",
             "style": {
                 "navigationBarTitleText": "积分明细"

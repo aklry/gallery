@@ -51,7 +51,7 @@ import {
     type AppTabBarOpenType
 } from '@/config/tabbar'
 
-const CREATE_PAGE_PATH = '/pages/picture/create'
+const CREATE_PAGE_PATH = '/pages/picture/create/index'
 
 const props = defineProps<{
     current: number

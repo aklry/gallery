@@ -23,6 +23,7 @@ import {
     PictureViewVo,
     PictureVo,
     ShowPictureVo,
+    MyPictureVo,
     TagCategoryListVo,
     UpdatePictureVo,
     UploadBatchPictureVo,
@@ -85,6 +86,15 @@ export class PictureController {
     @ApiOperation({ summary: '获取图片列表(非管理员)' })
     async getPictureByPageVo(@Body(new ValidationPipe()) queryPictureDto: QueryPictureDto, @Req() req: Request) {
         const data = await this.pictureService.getPictureByPageVo(queryPictureDto, req)
+        return this.responseService.success(data)
+    }
+
+    @Post('/my/list/page')
+    @UseGuards(AuthGuard)
+    @ApiResponse({ type: MyPictureVo })
+    @ApiOperation({ summary: '获取我的发布图片列表' })
+    async getMyPictureByPageVo(@Body(new ValidationPipe()) queryPictureDto: QueryPictureDto, @Req() req: Request) {
+        const data = await this.pictureService.getMyPictureByPageVo(queryPictureDto, req)
         return this.responseService.success(data)
     }
 

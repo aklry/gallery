@@ -46,6 +46,13 @@ export interface PictureItem {
     downloadNumber?: number
     viewNumber?: number
     likeNumber?: number
+    userId?: string
+    spaceId?: string | null
+    createTime?: string
+    editTime?: string
+    reviewStatus?: number
+    reviewTime?: string
+    reviewMessage?: string
 }
 
 export interface PictureDetail extends PictureItem {

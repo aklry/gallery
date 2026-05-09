@@ -1,6 +1,7 @@
 import { http, uploadFile } from '@/services/request'
 import type {
     EditPictureParams,
+    PageRequest,
     PageResult,
     PictureDetail,
     PictureItem,
@@ -20,6 +21,10 @@ export function queryPictures(params: Partial<QueryPictureParams>) {
 
 export function listPictures(params: QueryPictureParams) {
     return http.post<PageResult<PictureItem>, QueryPictureParams>('/api/v1/picture/list/page/vo', params)
+}
+
+export function listMyPictures(params: PageRequest) {
+    return http.post<PageResult<PictureItem>, PageRequest>('/api/v1/picture/my/list/page', params)
 }
 
 export function searchPictures(params: Partial<QueryPictureParams>) {

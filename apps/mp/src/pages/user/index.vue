@@ -70,6 +70,16 @@
 
         <!-- 功能菜单区 -->
         <view class="menu-group">
+            <view v-if="isLoggedIn" class="menu-item" hover-class="menu-item--hover" @tap="handleMyPicturesTap">
+                <view class="menu-icon-wrapper bg-rose">
+                    <image class="menu-icon" :src="publishedIcon" />
+                </view>
+                <text class="menu-text">我的发布</text>
+                <view class="menu-right">
+                    <text class="menu-version">{{ actionStats.publishedCount }} 张</text>
+                    <image class="menu-arrow" :src="arrowIcon" />
+                </view>
+            </view>
             <view class="menu-item" hover-class="menu-item--hover">
                 <view class="menu-icon-wrapper bg-green">
                     <image class="menu-icon" :src="fileTextIcon" />
@@ -159,7 +169,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
-import { listPictures } from '@/api/picture'
+import { listMyPictures, listPictures } from '@/api/picture'
 import { editUser, getLoginUser, logout, uploadUserAvatarFromSource } from '@/api/user'
 import { getPointsBalance, signIn as signInApi } from '@/api/point'
 import type { UserInfo } from '@/api/types'
@@ -168,6 +178,7 @@ import { clearStoredCookie, RequestError } from '@/services/request'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { readBrowseHistory } from '@/services/browse-history'
 import { buildActionListUrl, type ActionTabKey } from './action-list'
+import { MY_PICTURES_PAGE_PATH } from './my-pictures'
 import { POINT_DETAIL_PAGE_PATH } from './point-detail'
 
 // 将 SVG 转换为 Data URI
@@ -183,6 +194,7 @@ const defaultAvatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1
 </svg>`
 
 const fileTextIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
+const publishedIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F43F5E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>`
 const shieldIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`
 const infoIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
 const arrowIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`
@@ -190,6 +202,7 @@ const cameraIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 2
 
 const defaultAvatar = buildDataUri(defaultAvatarSvg)
 const fileTextIcon = buildDataUri(fileTextIconSvg)
+const publishedIcon = buildDataUri(publishedIconSvg)
 const shieldIcon = buildDataUri(shieldIconSvg)
 const infoIcon = buildDataUri(infoIconSvg)
 const arrowIcon = buildDataUri(arrowIconSvg)
@@ -203,6 +216,7 @@ const profileCompletionLoading = ref(false)
 const wechatNickname = ref('')
 const wechatAvatar = ref('')
 const actionStats = reactive({
+    publishedCount: 0,
     likeCount: 0,
     collectionCount: 0,
     viewCount: 0,
@@ -242,6 +256,7 @@ function handleOpenProfileModal() {
 }
 
 function resetActionData() {
+    actionStats.publishedCount = 0
     actionStats.likeCount = 0
     actionStats.collectionCount = 0
     actionStats.viewCount = 0
@@ -289,7 +304,11 @@ async function fetchActionStats() {
     actionStats.loading = true
     try {
         actionStats.viewCount = readBrowseHistory().length
-        const [likePage, collectionPage] = await Promise.all([
+        const [publishedPage, likePage, collectionPage] = await Promise.all([
+            listMyPictures({
+                current: '1',
+                pageSize: '1'
+            }),
             listPictures({
                 current: '1',
                 pageSize: '1',
@@ -301,6 +320,7 @@ async function fetchActionStats() {
                 queryMyCollection: true
             })
         ])
+        actionStats.publishedCount = Number(publishedPage.total || 0)
         actionStats.likeCount = Number(likePage.total || 0)
         actionStats.collectionCount = Number(collectionPage.total || 0)
     } catch (error) {
@@ -376,6 +396,15 @@ async function handlePointDetailTap() {
 
     uni.navigateTo({
         url: POINT_DETAIL_PAGE_PATH
+    })
+}
+
+async function handleMyPicturesTap() {
+    const ready = await ensureLoggedInForActions()
+    if (!ready) return
+
+    uni.navigateTo({
+        url: MY_PICTURES_PAGE_PATH
     })
 }
 

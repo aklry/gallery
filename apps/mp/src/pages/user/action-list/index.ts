@@ -1,4 +1,4 @@
-import type { PageResult, PictureItem, QueryPictureParams } from '../../api/types'
+import type { PageResult, PictureItem, QueryPictureParams } from '@/api/types'
 
 export const ACTION_PAGE_SIZE = 6
 export const ACTION_LIST_PAGE_PATH = '/pages/user/action-list/index'

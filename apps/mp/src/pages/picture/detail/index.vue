@@ -477,5 +477,5 @@ onLoad(options => {
 </script>
 
 <style lang="scss" scoped>
-@import 'detail';
+@import 'index';
 </style>

@@ -271,7 +271,7 @@ function getVisibleTags(picture: PictureItem) {
 
 function navigateToDetail(pictureId: string) {
     uni.navigateTo({
-        url: `/pages/picture/detail?id=${pictureId}`
+        url: `/pages/picture/detail/index?id=${pictureId}`
     })
 }
 
