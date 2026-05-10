@@ -163,9 +163,14 @@
                             }}</text>
                         </button>
                     </template>
+                    <button class="action-btn" hover-class="action-btn--hover" open-type="share">
+                        <view class="action-icon-wrap bg-blue">
+                            <image class="action-icon" :src="shareIcon" />
+                        </view>
+                        <text class="action-text text-blue">分享</text>
+                    </button>
                     <button
                         class="primary-btn"
-                        :class="{ 'primary-btn--full': isOwner }"
                         hover-class="primary-btn--hover"
                         :loading="downloadLoading"
                         @tap="handleDownload"
@@ -181,14 +186,14 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { getPictureDetail } from '@/api/picture'
 import { likePicture, favoritePicture, recordPictureDownload, recordPictureView } from '@/api/interaction'
 import type { PictureDetail, UserActionStatus, UserInfo } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { saveBrowseHistoryItem } from '@/services/browse-history'
-import { recordPictureViewForDetail } from './index'
+import { buildPictureShareMessage, recordPictureViewForDetail } from './index'
 
 // SVG 图标
 function buildDataUri(svg: string) {
@@ -199,6 +204,7 @@ const heartSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fi
 const heartFilledSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
 const bookmarkSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
 const bookmarkFilledSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#10b981" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
+const shareSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`
 const downloadSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`
 const eyeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`
 const previewSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"></path><path d="M10 14L21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>`
@@ -213,6 +219,7 @@ const heartIcon = buildDataUri(heartSvg)
 const heartFilledIcon = buildDataUri(heartFilledSvg)
 const bookmarkIcon = buildDataUri(bookmarkSvg)
 const bookmarkFilledIcon = buildDataUri(bookmarkFilledSvg)
+const shareIcon = buildDataUri(shareSvg)
 const downloadIcon = buildDataUri(downloadSvg)
 const eyeIcon = buildDataUri(eyeSvg)
 const previewIcon = buildDataUri(previewSvg)
@@ -474,6 +481,8 @@ onLoad(options => {
         error.value = '图片ID不存在'
     }
 })
+
+onShareAppMessage(() => buildPictureShareMessage(picture.value, pictureId.value))
 </script>
 
 <style lang="scss" scoped>
