@@ -266,7 +266,14 @@ export class PictureController {
         schema: {
             type: 'object',
             properties: {
-                searchText: { type: 'string' }
+                current: { type: 'string' },
+                pageSize: { type: 'string' },
+                searchText: { type: 'string' },
+                category: { type: 'string' },
+                tags: {
+                    type: 'array',
+                    items: { type: 'string' }
+                }
             }
         }
     })

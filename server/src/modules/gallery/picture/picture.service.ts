@@ -1546,42 +1546,53 @@ export class PictureService {
 
     // 用户查询图片接口
     async queryPictureUser(queryPictureDto: PartialQueryPictureDto) {
-        const { searchText } = queryPictureDto
+        const { current = '1', pageSize = '12', searchText, category, tags } = queryPictureDto
+        if (Number(pageSize) > 20) {
+            throw new BusinessException(BusinessStatus.OPERATION_ERROR.message, BusinessStatus.OPERATION_ERROR.code)
+        }
+
+        const normalizedSearchText = searchText?.trim()
+        const normalizedCategory = category?.trim()
+        const normalizedTags = Array.isArray(tags)
+            ? Array.from(new Set(tags.map(tag => tag?.trim()).filter(Boolean)))
+            : []
+        const andConditions: Prisma.pictureWhereInput[] = []
+
+        if (normalizedSearchText) {
+            andConditions.push({
+                OR: [{ name: { contains: normalizedSearchText } }, { introduction: { contains: normalizedSearchText } }]
+            })
+        }
+        if (normalizedCategory) {
+            andConditions.push({ category: normalizedCategory })
+        }
+        if (normalizedTags.length) {
+            andConditions.push(
+                ...normalizedTags.map(tag => ({
+                    tags: {
+                        contains: JSON.stringify(tag)
+                    }
+                }))
+            )
+        }
+
         const where: Prisma.pictureWhereInput = {
             reviewStatus: ReviewStatus.PASS,
-            spaceId: null
-        }
-        if (searchText) {
-            where.OR = [{ name: { contains: searchText } }, { introduction: { contains: searchText } }]
+            spaceId: null,
+            ...(andConditions.length ? { AND: andConditions } : {})
         }
         const [data, total] = await Promise.all([
             this.prismaService.picture.findMany({
                 where,
                 orderBy: {
                     createTime: 'desc'
-                }
+                },
+                skip: (Number(current) - 1) * Number(pageSize),
+                take: Number(pageSize)
             }),
             this.prismaService.picture.count({ where })
         ])
-        const result: ShowPictureModelVo[] = data.map(item => ({
-            id: item.id,
-            url: item.url,
-            introduction: item.introduction,
-            category: item.category,
-            tags: item.tags === '' ? [] : JSON.parse(item.tags) || [],
-            format: item.picFormat,
-            fileSize: item.picSize,
-            width: item.picWidth,
-            height: item.picHeight,
-            filename: item.name,
-            picScale: item.picScale,
-            thumbnailUrl: item.thumbnailUrl,
-            color: item.picColor,
-            viewNumber: item.viewNumber,
-            likeNumber: item.likeNumber,
-            downloadNumber: item.downloadNumber,
-            collectionNumber: item.collectionNumber
-        }))
+        const result: ShowPictureModelVo[] = data.map(item => this.buildShowPictureVo(item))
         return {
             list: result,
             total

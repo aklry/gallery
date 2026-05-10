@@ -99,6 +99,27 @@
     line-height: 40rpx;
 }
 
+.compact-bar__summary {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rpx;
+}
+
+.compact-bar__summary .compact-bar__keyword {
+    flex: 0 0 auto;
+}
+
+.compact-bar__filters {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 22rpx;
+    line-height: 30rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .compact-bar__count {
     flex: 0 0 auto;
     color: var(--text-muted);
@@ -194,7 +215,9 @@
     color: var(--text-primary);
     font-size: 28rpx;
     border: 2rpx solid var(--border-color);
-    transition: border-color 0.25s, box-shadow 0.25s;
+    transition:
+        border-color 0.25s,
+        box-shadow 0.25s;
 }
 
 .search-bar__clear {
@@ -251,12 +274,141 @@
     color: #fff;
     background: linear-gradient(135deg, #10b981, #059669);
     box-shadow: 0 10rpx 18rpx rgb(16 185 129 / 18%);
-    transition: transform 0.2s, box-shadow 0.2s;
+    transition:
+        transform 0.2s,
+        box-shadow 0.2s;
 }
 
 .search-bar__submit--hover {
     transform: scale(0.96);
     box-shadow: 0 4rpx 10rpx rgb(16 185 129 / 14%);
+}
+
+.search-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+    margin-top: 18rpx;
+}
+
+.search-actions__hint {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: 24rpx;
+    line-height: 34rpx;
+}
+
+.search-actions__clear {
+    flex: 0 0 auto;
+    padding: 8rpx 18rpx;
+    border-radius: 999rpx;
+    background: rgb(15 23 42 / 5%);
+    color: var(--text-secondary);
+    font-size: 24rpx;
+    line-height: 34rpx;
+}
+
+.search-actions__clear--hover {
+    background: rgb(15 23 42 / 10%);
+}
+
+.filter-group {
+    margin-top: 22rpx;
+    padding-top: 22rpx;
+    border-top: 1rpx solid var(--divider-color);
+}
+
+.filter-group__header,
+.recommend-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+    margin-bottom: 16rpx;
+}
+
+.filter-group__title,
+.recommend-panel__title {
+    color: var(--text-primary);
+    font-size: 26rpx;
+    font-weight: 700;
+    line-height: 36rpx;
+}
+
+.filter-group__meta,
+.recommend-panel__meta {
+    color: var(--text-muted);
+    font-size: 22rpx;
+    line-height: 30rpx;
+}
+
+.chip-scroll {
+    width: 100%;
+    white-space: nowrap;
+}
+
+.chip-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 14rpx;
+    min-width: 100%;
+}
+
+.chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14rpx;
+}
+
+.filter-chip,
+.suggest-chip {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 12rpx 22rpx;
+    border-radius: 999rpx;
+    color: var(--text-secondary);
+    font-size: 24rpx;
+    line-height: 34rpx;
+    background: var(--input-bg);
+    border: 1rpx solid var(--border-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: all 0.2s;
+}
+
+.filter-chip--hover,
+.suggest-chip--hover {
+    background: var(--border-color);
+}
+
+.filter-chip--active {
+    color: #047857;
+    background: rgb(16 185 129 / 12%);
+    border-color: rgb(16 185 129 / 34%);
+    font-weight: 700;
+}
+
+.filter-chip--active.filter-chip--hover {
+    background: rgb(16 185 129 / 18%);
+}
+
+.suggest-chip {
+    background: #fff;
+}
+
+.suggest-chip--keyword {
+    color: #0f766e;
+    background: rgb(20 184 166 / 9%);
+    border-color: rgb(20 184 166 / 24%);
+}
+
+.suggest-chip--tag {
+    color: #2563eb;
+    background: rgb(59 130 246 / 9%);
+    border-color: rgb(59 130 246 / 22%);
 }
 
 // ── Collapse Button ──
@@ -402,6 +554,37 @@
 
 .history-chip__delete-icon::after {
     transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.recommend-panel {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 30rpx;
+    padding: 24rpx;
+    border-radius: 28rpx;
+    background: var(--card-bg);
+    border: 1rpx solid var(--border-light);
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+}
+
+.state-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16rpx;
+    margin-top: 28rpx;
+}
+
+.retry-button--ghost {
+    background: #f1f5f9;
+    color: var(--text-secondary);
+    box-shadow: none;
+}
+
+.retry-button--hover {
+    opacity: 0.72;
 }
 
 // ── Empty State Icons (CSS-only) ──
