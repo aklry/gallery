@@ -56,6 +56,18 @@
                 "navigationBarTitleText": "消息中心",
                 "enablePullDownRefresh": true
             }
+        },
+        {
+            "path": "pages/policy/user-agreement",
+            "style": {
+                "navigationBarTitleText": "用户服务协议"
+            }
+        },
+        {
+            "path": "pages/policy/privacy-policy",
+            "style": {
+                "navigationBarTitleText": "隐私权政策"
+            }
         }
     ],
     "tabBar": {

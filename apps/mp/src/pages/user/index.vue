@@ -80,14 +80,14 @@
                     <image class="menu-arrow" :src="arrowIcon" />
                 </view>
             </view>
-            <view class="menu-item" hover-class="menu-item--hover">
+            <view class="menu-item" hover-class="menu-item--hover" @tap="navigateToUserAgreement">
                 <view class="menu-icon-wrapper bg-green">
                     <image class="menu-icon" :src="fileTextIcon" />
                 </view>
                 <text class="menu-text">用户服务协议</text>
                 <image class="menu-arrow" :src="arrowIcon" />
             </view>
-            <view class="menu-item" hover-class="menu-item--hover">
+            <view class="menu-item" hover-class="menu-item--hover" @tap="navigateToPrivacyPolicy">
                 <view class="menu-icon-wrapper bg-blue">
                     <image class="menu-icon" :src="shieldIcon" />
                 </view>
@@ -162,6 +162,7 @@
             </view>
         </view>
 
+        <PolicyConsentModal ref="consentModalRef" />
         <app-tabbar :current="2" />
     </view>
 </template>
@@ -180,6 +181,7 @@ import { readBrowseHistory } from '@/services/browse-history'
 import { buildActionListUrl, type ActionTabKey } from './action-list'
 import { MY_PICTURES_PAGE_PATH } from './my-pictures'
 import { POINT_DETAIL_PAGE_PATH } from './point-detail'
+import PolicyConsentModal from '@/components/policy-consent-modal.vue'
 
 // 将 SVG 转换为 Data URI
 function buildDataUri(svg: string) {
@@ -228,6 +230,7 @@ const signInStatus = reactive({
     balance: 0
 })
 const signInLoading = ref(false)
+const consentModalRef = ref<InstanceType<typeof PolicyConsentModal> | null>(null)
 
 const isLoggedIn = computed(() => Boolean(loginUser.value?.id))
 const displayAvatar = computed(() => wechatAvatar.value || loginUser.value?.userAvatar || defaultAvatar)
@@ -421,6 +424,9 @@ function handleChooseAvatar(event: ChooseAvatarEvent) {
 async function handleSilentLogin() {
     if (authActionLoading.value || userLoading.value) return
 
+    const consented = await consentModalRef.value?.requestConsent()
+    if (!consented) return
+
     loginLoading.value = true
     try {
         loginUser.value = await loginWithWechat()
@@ -435,6 +441,14 @@ async function handleSilentLogin() {
     } finally {
         loginLoading.value = false
     }
+}
+
+function navigateToUserAgreement() {
+    uni.navigateTo({ url: '/pages/policy/user-agreement' })
+}
+
+function navigateToPrivacyPolicy() {
+    uni.navigateTo({ url: '/pages/policy/privacy-policy' })
 }
 
 async function handleCompleteWechatProfile() {
