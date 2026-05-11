@@ -24,8 +24,8 @@ const ryRequest = new RYRequest({
             const signKey = 'aklry'
             const st = Date.now()
             if (config.headers) {
-                config.headers['s_t'] = st
-                config.headers['s_sign'] = md5(`${signKey}_${st}`)
+                config.headers['s-t'] = st
+                config.headers['s-sign'] = md5(`${signKey}-${st}`)
             }
             return config
         }

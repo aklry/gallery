@@ -71,8 +71,8 @@ function buildHeaders(method: HttpMethod, customHeaders?: RequestHeaders, option
     }
     const signKey = 'aklry'
     const st = Date.now()
-    headers['s_t'] = st
-    headers['s_sign'] = MD5(`${signKey}_${st}`).toString()
+    headers['s-t'] = st
+    headers['s-sign'] = MD5(`${signKey}-${st}`).toString()
     return headers
 }
 
