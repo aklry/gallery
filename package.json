@@ -73,7 +73,7 @@
         "ssh2-sftp-client": "^12.1.1"
     },
     "dependencies": {
-        "axios": "^1.7.9",
+        "axios": "^1.16.1",
         "crypto-js": "^4.2.0",
         "md5": "^2.3.0"
     }
