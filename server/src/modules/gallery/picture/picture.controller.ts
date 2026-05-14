@@ -60,6 +60,9 @@ import { RawResponse } from '@shared/interceptors'
 import { AiEditPictureVo } from '@infra/ai/vo'
 import { PointsService } from '@identity/points/points.service'
 
+const AI_GENERATE_IMAGE_POINTS = 5
+const AI_REFERENCE_IMAGE_GENERATE_POINTS = AI_GENERATE_IMAGE_POINTS * 2
+
 @Controller({
     path: 'picture',
     version
@@ -338,9 +341,39 @@ export class PictureController {
     ) {
         const result = await this.pointsService.withPointsDeduction(
             req.session.user.id,
-            5,
+            AI_GENERATE_IMAGE_POINTS,
             req.session.user.userRole,
             () => this.pictureService.getGenerateImageTask(aiGeneratePictureDto)
+        )
+        return this.responseService.success(result)
+    }
+
+    @Post('/ai/generate/image_task/reference')
+    @UseGuards(AuthGuard)
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiConsumes('multipart/form-data')
+    @ApiResponse({ type: AiGenerateImageCreateTaskVo })
+    @ApiOperation({ summary: '获取图片的提示词' })
+    @ApiBody({
+        description: '根据参考图生成图片任务',
+        schema: {
+            type: 'object',
+            properties: {
+                file: { type: 'file', format: 'binary' },
+                prompt: { type: 'string' }
+            }
+        }
+    })
+    async getGenerateImageTaskByReference(
+        @UploadedFile() file: Express.Multer.File,
+        @Body('prompt') prompt: string,
+        @Req() req: Request
+    ) {
+        const result = await this.pointsService.withPointsDeduction(
+            req.session.user.id,
+            AI_REFERENCE_IMAGE_GENERATE_POINTS,
+            req.session.user.userRole,
+            () => this.pictureService.getGenerateImageTaskByReferenceImage(file, prompt)
         )
         return this.responseService.success(result)
     }

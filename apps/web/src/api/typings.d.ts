@@ -166,6 +166,11 @@ declare namespace API {
         output: Output
     }
 
+    type AiGeneratePictureByReferenceDto = {
+        /** 额外提示词 */
+        prompt?: string
+    }
+
     type CreatePictureCollectionDto = {
         /** 图片id */
         pictureId: string

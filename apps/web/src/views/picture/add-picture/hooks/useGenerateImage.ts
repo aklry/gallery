@@ -1,12 +1,26 @@
-import { ref } from 'vue'
-import { pictureControllerGenerateImageV1, pictureControllerGetGenerateImageTaskV1 } from '@/api/picture'
+import { onBeforeUnmount, ref } from 'vue'
+import {
+    pictureControllerGenerateImageV1,
+    pictureControllerGetGenerateImageTaskByReferenceV1,
+    pictureControllerGetGenerateImageTaskV1
+} from '@/api/picture'
 import { message } from 'ant-design-vue'
+
+const GENERATE_IMAGE_POINTS = 5
+const REFERENCE_IMAGE_GENERATE_POINTS = GENERATE_IMAGE_POINTS * 2
+
+export type GenerateMode = 'text' | 'image'
+
 export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
     const taskId = ref('')
     const imageUrl = ref('')
     const text = ref('')
     const loading = ref(false)
-    let pollingTimer: NodeJS.Timeout | null = null
+    const generateMode = ref<GenerateMode>('text')
+    const referenceImageFile = ref<File>()
+    const referenceImageUrl = ref('')
+    let pollingTimer: ReturnType<typeof setInterval> | null = null
+
     const clear = () => {
         if (pollingTimer) {
             clearInterval(pollingTimer)
@@ -14,14 +28,62 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
             taskId.value = ''
         }
     }
+
+    const handleReferenceImageChange = (file: File) => {
+        const isSupportedImage = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+        if (!isSupportedImage) {
+            message.error('参考图仅支持 JPG、PNG、WEBP 格式')
+            return false
+        }
+        if (referenceImageUrl.value) {
+            URL.revokeObjectURL(referenceImageUrl.value)
+        }
+        referenceImageFile.value = file
+        referenceImageUrl.value = URL.createObjectURL(file)
+        generateMode.value = 'image'
+        return false
+    }
+
+    const clearReferenceImage = () => {
+        if (referenceImageUrl.value) {
+            URL.revokeObjectURL(referenceImageUrl.value)
+        }
+        referenceImageFile.value = undefined
+        referenceImageUrl.value = ''
+        generateMode.value = 'text'
+    }
+
+    const createTask = async () => {
+        if (referenceImageFile.value) {
+            return await pictureControllerGetGenerateImageTaskByReferenceV1(
+                {
+                    prompt: text.value
+                },
+                referenceImageFile.value
+            )
+        }
+        return await pictureControllerGetGenerateImageTaskV1({
+            text: text.value
+        })
+    }
+
     const handleGenerateImageTaskByAi = async () => {
         try {
+            if (generateMode.value === 'text' && !text.value.trim()) {
+                message.warning('请输入提示词')
+                return
+            }
+            if (generateMode.value === 'image' && !referenceImageFile.value) {
+                message.warning('请上传参考图')
+                return
+            }
             loading.value = true
-            const res = await pictureControllerGetGenerateImageTaskV1({
-                text: text.value
-            })
+            const res = await createTask()
             if (res.code === 1) {
-                message.info('已扣除 5 积分')
+                const deductedPoints = referenceImageFile.value
+                    ? REFERENCE_IMAGE_GENERATE_POINTS
+                    : GENERATE_IMAGE_POINTS
+                message.info(`已扣除 ${deductedPoints} 积分`)
                 taskId.value = res.data.output.task_id
                 startPolling()
             } else if (res.code === 40002) {
@@ -38,6 +100,7 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
             clear()
         }
     }
+
     const startPolling = () => {
         pollingTimer = setInterval(async () => {
             try {
@@ -54,16 +117,27 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
                     }
                 }
             } catch (error) {
-                message.error('获取扩图任务失败')
+                loading.value = false
+                message.error('获取生图任务失败')
                 clear()
             }
         }, 3000)
     }
 
+    onBeforeUnmount(() => {
+        clear()
+        clearReferenceImage()
+    })
+
     return {
         handleGenerateImageTaskByAi,
         text,
         loading,
-        imageUrl
+        imageUrl,
+        generateMode,
+        referenceImageFile,
+        referenceImageUrl,
+        handleReferenceImageChange,
+        clearReferenceImage
     }
 }

@@ -125,6 +125,55 @@ export class AiService {
         }
     }
 
+    async getGenerateImageTaskByReferenceImage(imageUrl: string, userPrompt?: string): Promise<AiGeneratePictureVo> {
+        const prompt = await this.generatePromptFromImage(imageUrl, userPrompt)
+        return await this.getGenerateImageTask({ text: prompt })
+    }
+
+    private async generatePromptFromImage(imageUrl: string, userPrompt?: string): Promise<string> {
+        try {
+            const response = await this.client.chat.completions.create({
+                model: 'qwen3-vl-flash',
+                messages: [
+                    {
+                        role: 'system',
+                        content:
+                            'You are a professional image prompt engineer. Analyze the reference image and write one concise, high-quality English text-to-image prompt. Keep the core subject, composition, colors, lighting, style, perspective, and atmosphere. Do not mention that it is based on a reference image. Return only the prompt text.'
+                    },
+                    {
+                        role: 'user',
+                        content: [
+                            {
+                                type: 'image_url',
+                                image_url: {
+                                    url: imageUrl
+                                }
+                            },
+                            {
+                                type: 'text',
+                                text: userPrompt
+                                    ? `Additional user requirement: ${userPrompt}`
+                                    : 'Create a faithful but fresh image generation prompt from this image.'
+                            }
+                        ]
+                    }
+                ]
+            })
+
+            const prompt = response.choices[0]?.message?.content?.trim()
+            if (!prompt) {
+                throw new BusinessException('AI 反推提示词失败', BusinessStatus.OPERATION_ERROR.code)
+            }
+            return prompt
+        } catch (error: any) {
+            if (error instanceof BusinessException) {
+                throw error
+            }
+            console.log(error)
+            throw new BusinessException(error.message || 'AI 反推提示词失败', BusinessStatus.OPERATION_ERROR.code)
+        }
+    }
+
     async generateImage(taskId: string): Promise<AiGeneratePictureSuccessVo> {
         try {
             const response = await fetch(AiService.GENERATION_IMAGE_URL(taskId), {
@@ -150,12 +199,12 @@ export class AiService {
     async generateTags(imageUrl: string): Promise<string[]> {
         try {
             const response = await this.client.chat.completions.create({
-                model: 'qwen3-vl-flash', // 阿里云的视觉多模态大模型
+                model: 'qwen3-vl-flash', // 阿里云视觉多模态大模型
                 messages: [
                     {
                         role: 'system',
                         content:
-                            '你是一个专业的图像打标签助手。请根据提供的图片，提取出最核心、最相关的3个中文标签。只返回一个JSON数组格式的纯文本，例如 ["风景", "二次元", "天空"]，不要包含任何多余的回应文字或Markdown代码块标识。'
+                            '你是一个专业的图像打标签助手。请根据提供的图片，提取出最核心、最相关的 3 个中文标签。只返回一个 JSON 数组格式的纯文本，例如 ["风景", "二次元", "天空"]，不要包含任何多余的回复文字或 Markdown 代码块标识。'
                     },
                     {
                         role: 'user',
@@ -175,9 +224,9 @@ export class AiService {
             if (!content) {
                 return []
             }
-            // 安全解析JSON
+            // 安全解析 JSON
             try {
-                // 剔除可能大模型习惯性附带的 markdown 格式标识符
+                // 去除大模型可能附带的 Markdown 代码块标识。
                 const jsonStr = content
                     .replace(/```json/g, '')
                     .replace(/```/g, '')
@@ -188,7 +237,7 @@ export class AiService {
                 }
                 return []
             } catch (e) {
-                console.log('AI 返回的标签解析失败:', content)
+                console.log('AI 返回的标签解析失败', content)
                 return []
             }
         } catch (error: any) {

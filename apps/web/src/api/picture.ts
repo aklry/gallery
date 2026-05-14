@@ -76,6 +76,34 @@ export async function pictureControllerGetGenerateImageTaskV1(
 }
 
 /** 生成图片 GET /api/v1/picture/ai/generate/image/${param0} */
+/** 鏍规嵁鍙傝€冨浘鑾峰彇鐢熸垚鍥剧墖鐨勪换鍔?POST /api/v1/picture/ai/generate/image_task/reference */
+export async function pictureControllerGetGenerateImageTaskByReferenceV1(
+    body: {
+        prompt?: string
+    },
+    file?: File,
+    options?: { [key: string]: any }
+) {
+    const formData = new FormData()
+
+    if (file) {
+        formData.append('file', file)
+    }
+
+    Object.keys(body).forEach(ele => {
+        const item = (body as any)[ele]
+        if (item !== undefined && item !== null) {
+            formData.append(ele, item)
+        }
+    })
+
+    return ryRequest.request<API.AiGenerateImageCreateTaskVo>('/api/v1/picture/ai/generate/image_task/reference', {
+        method: 'POST',
+        data: formData,
+        ...(options || {})
+    })
+}
+
 export async function pictureControllerGenerateImageV1(
     // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
     params: API.PictureControllerGenerateImageV1Params,

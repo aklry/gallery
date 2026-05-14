@@ -1269,15 +1269,29 @@ export class PictureService {
         if (!file) {
             throw new BusinessException('图片不能为空', BusinessStatus.OPERATION_ERROR.code)
         }
-        const ext = extname(file.originalname)
+        const ext = extname(file.originalname).toLowerCase()
         if (ext !== '.jpg' && ext !== '.png' && ext !== '.jpeg' && ext !== '.webp') {
             throw new BusinessException('图片格式错误', BusinessStatus.OPERATION_ERROR.code)
         }
-        const maxSize = 2 * 1024 * 1024 // 2MB in bytes
-        if (file.size > maxSize) {
-            throw new BusinessException('图片大小不能超过2M', BusinessStatus.OPERATION_ERROR.code)
-        }
         return true
+    }
+
+    private buildImageDataUrl(file: Express.Multer.File) {
+        const ext = extname(file.originalname).toLowerCase()
+        const mimeTypeByExt: Record<string, string> = {
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.webp': 'image/webp'
+        }
+        const supportedMimeTypes = new Set(Object.values(mimeTypeByExt))
+        const mimeType = supportedMimeTypes.has(file.mimetype) ? file.mimetype : mimeTypeByExt[ext]
+
+        if (!mimeType) {
+            throw new BusinessException('图片格式错误', BusinessStatus.OPERATION_ERROR.code)
+        }
+
+        return `data:${mimeType};base64,${file.buffer.toString('base64')}`
     }
 
     // 修改图片信息(管理员使用)
@@ -1697,6 +1711,12 @@ export class PictureService {
     // 获取生成图片任务
     async getGenerateImageTask(aiGeneratePictureDto: AiGeneratePictureDto) {
         return await this.aiService.getGenerateImageTask(aiGeneratePictureDto)
+    }
+
+    async getGenerateImageTaskByReferenceImage(file: Express.Multer.File, prompt?: string) {
+        this.validatePicture(file)
+        const referenceImage = this.buildImageDataUrl(file)
+        return await this.aiService.getGenerateImageTaskByReferenceImage(referenceImage, prompt)
     }
 
     async genGenerateImage(taskId: string) {

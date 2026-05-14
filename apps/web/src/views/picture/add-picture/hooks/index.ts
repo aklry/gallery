@@ -31,7 +31,15 @@ const useAddPicture = () => {
     const setUrl = (newUrl: string) => {
         url.value = newUrl
     }
-    const { handleGenerateImageTaskByAi, text, loading: generateLoading } = useGenerateImageByAi(setUrl)
+    const {
+        handleGenerateImageTaskByAi,
+        text,
+        loading: generateLoading,
+        generateMode,
+        referenceImageUrl,
+        handleReferenceImageChange,
+        clearReferenceImage
+    } = useGenerateImageByAi(setUrl)
     const openCropperModal = ref(false)
     const openExpandModal = ref(false)
     const openAiEditModal = ref(false)
@@ -242,6 +250,10 @@ const useAddPicture = () => {
         openExpandModal,
         text,
         generateLoading,
+        generateMode,
+        referenceImageUrl,
+        handleReferenceImageChange,
+        clearReferenceImage,
         handleGenerateTags,
         generateTagsLoading,
         openAiEditModal,

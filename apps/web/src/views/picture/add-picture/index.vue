@@ -35,6 +35,10 @@ const {
     text,
     handleGenerateImageTaskByAi,
     generateLoading,
+    generateMode,
+    referenceImageUrl,
+    handleReferenceImageChange,
+    clearReferenceImage,
     handleGenerateTags,
     generateTagsLoading
 } = useAddPicture()
@@ -75,7 +79,7 @@ const {
                         <a-tab-pane key="1">
                             <template #tab>
                                 <span class="flex items-center gap-2 px-3 py-1 font-medium transition-colors">
-                                    <UploadOutlined />文件上传
+                                    <UploadOutlined /><span>文件上传</span>
                                 </span>
                             </template>
                             <div
@@ -91,7 +95,7 @@ const {
                         <a-tab-pane key="2">
                             <template #tab>
                                 <span class="flex items-center gap-2 px-3 py-1 font-medium transition-colors">
-                                    <LinkOutlined />网络 URL 导入
+                                    <LinkOutlined /><span>网络 URL 导入</span>
                                 </span>
                             </template>
                             <div class="flex flex-col gap-4">
@@ -111,8 +115,8 @@ const {
                                         class="!min-w-[120px] rounded-lg shadow-sm"
                                         @click="handleUploadPictureByUrl"
                                     >
-                                        <span class="flex items-center justify-center gap-1.5">
-                                            <UploadOutlined v-if="!uploadLoading" />立即上传
+                                        <span class="!flex items-center justify-center gap-1.5">
+                                            <UploadOutlined v-if="!uploadLoading" /><span>立即上传</span>
                                         </span>
                                     </a-button>
                                 </div>
@@ -121,37 +125,132 @@ const {
                         <a-tab-pane key="3">
                             <template #tab>
                                 <span class="flex items-center gap-2 px-3 py-1 font-medium transition-colors">
-                                    <RobotOutlined />AI 文生图
+                                    <RobotOutlined /><span>AI 生图</span>
                                 </span>
                             </template>
                             <div class="flex flex-col gap-5">
-                                <div class="bg-blue-50/80 p-4 rounded-xl border border-blue-100">
-                                    <p class="text-sm text-blue-800 m-0 mb-3 flex items-center gap-2">
-                                        <RobotOutlined class="text-lg" />
-                                        <span>用精准的文字描述您想要的图片画面，AI 将为您智能生成：</span>
-                                    </p>
-                                    <a-textarea
-                                        v-model:value="text"
-                                        class="rounded-lg border-blue-200 focus:border-blue-400 focus:ring focus:ring-blue-100 placeholder:text-gray-400"
-                                        placeholder="例如：一只金毛犬在绿油油的草坪上奔跑，阳光明媚，4K高清，吉卜力风格..."
-                                        :rows="4"
-                                        allow-clear
-                                    />
-                                </div>
-                                <div class="flex justify-end">
-                                    <a-button
-                                        v-if="!url"
-                                        :loading="generateLoading"
-                                        type="primary"
-                                        size="large"
-                                        class="!min-w-[140px] rounded-lg shadow-md shadow-blue-500/20"
-                                        @click="handleGenerateImageTaskByAi"
+                                <!-- 模式切换 -->
+                                <div class="flex rounded-xl bg-gray-100 p-1">
+                                    <button
+                                        class="flex-1 flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-all duration-200"
+                                        :class="
+                                            generateMode === 'text'
+                                                ? 'bg-white text-blue-600 shadow-sm'
+                                                : 'text-gray-500 hover:text-gray-700'
+                                        "
+                                        @click="generateMode = 'text'"
                                     >
-                                        <span class="flex items-center justify-center gap-1.5">
-                                            <RobotOutlined v-if="!generateLoading" />
-                                            {{ generateLoading ? '正在施展魔法...' : '开始生成' }}
-                                        </span>
-                                    </a-button>
+                                        <EditOutlined />
+                                        <span>文生图</span>
+                                    </button>
+                                    <button
+                                        class="flex-1 flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-all duration-200"
+                                        :class="
+                                            generateMode === 'image'
+                                                ? 'bg-white text-blue-600 shadow-sm'
+                                                : 'text-gray-500 hover:text-gray-700'
+                                        "
+                                        @click="
+                                            () => {
+                                                generateMode = 'image'
+                                                text = ''
+                                            }
+                                        "
+                                    >
+                                        <UploadOutlined />
+                                        <span>图生图</span>
+                                    </button>
+                                </div>
+
+                                <!-- 文生图模式 -->
+                                <div v-if="generateMode === 'text'" class="flex flex-col gap-4">
+                                    <div class="bg-blue-50/80 p-4 rounded-xl border border-blue-100">
+                                        <p class="text-sm text-blue-800 m-0 mb-3 flex items-center gap-2">
+                                            <RobotOutlined class="text-lg" />
+                                            <span>用精准的文字描述您想要的画面，AI 将为您智能生成：</span>
+                                        </p>
+                                        <a-textarea
+                                            v-model:value="text"
+                                            class="rounded-lg border-blue-200 focus:border-blue-400 focus:ring focus:ring-blue-100 placeholder:text-gray-400"
+                                            placeholder="例如：一只金毛犬在绿油油的草坪上奔跑，阳光明媚，4K高清，吉卜力风格..."
+                                            :rows="4"
+                                            allow-clear
+                                        />
+                                    </div>
+                                    <div class="flex justify-end">
+                                        <a-button
+                                            v-if="!url"
+                                            :loading="generateLoading"
+                                            type="primary"
+                                            size="large"
+                                            class="!min-w-[140px] rounded-lg shadow-md shadow-blue-500/20"
+                                            @click="handleGenerateImageTaskByAi"
+                                        >
+                                            <span class="!inline-flex items-center justify-center gap-1.5">
+                                                <RobotOutlined v-if="!generateLoading" />
+                                                <span>{{ generateLoading ? '正在施展魔法...' : '开始生成' }}</span>
+                                            </span>
+                                        </a-button>
+                                    </div>
+                                </div>
+
+                                <!-- 图生图模式 -->
+                                <div v-if="generateMode === 'image'" class="flex flex-col gap-4">
+                                    <div class="bg-purple-50/80 p-4 rounded-xl border border-purple-100">
+                                        <p class="text-sm text-purple-800 m-0 mb-3 flex items-center gap-2">
+                                            <UploadOutlined class="text-lg" />
+                                            <span>上传一张参考图，AI 将基于它进行创作：</span>
+                                        </p>
+                                        <div class="mb-4 grid gap-4 md:grid-cols-[180px_1fr] md:items-start">
+                                            <a-upload
+                                                accept="image/jpeg,image/png,image/webp"
+                                                list-type="picture-card"
+                                                :showUploadList="false"
+                                                :beforeUpload="handleReferenceImageChange"
+                                                :maxCount="1"
+                                            >
+                                                <img
+                                                    v-if="referenceImageUrl"
+                                                    :src="referenceImageUrl"
+                                                    alt="reference"
+                                                    class="h-full w-full rounded-lg object-cover"
+                                                />
+                                                <div v-else class="text-purple-700">
+                                                    <UploadOutlined class="text-2xl" />
+                                                    <div class="mt-2 text-xs">选择参考图</div>
+                                                </div>
+                                            </a-upload>
+                                            <div class="flex min-h-[104px] flex-col justify-between gap-3">
+                                                <div v-if="referenceImageUrl" class="flex justify-start">
+                                                    <a-button size="small" @click="clearReferenceImage"
+                                                        >移除参考图</a-button
+                                                    >
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <a-textarea
+                                            v-model:value="text"
+                                            class="rounded-lg border-purple-200 focus:border-purple-400 focus:ring focus:ring-purple-100 placeholder:text-gray-400"
+                                            placeholder="可选：补充描述来引导生成方向，例如：换成水彩画风格..."
+                                            :rows="3"
+                                            allow-clear
+                                        />
+                                    </div>
+                                    <div class="flex justify-end">
+                                        <a-button
+                                            v-if="!url"
+                                            :loading="generateLoading"
+                                            type="primary"
+                                            size="large"
+                                            class="!min-w-[140px] rounded-lg shadow-md shadow-purple-500/20 !bg-purple-600 hover:!bg-purple-500"
+                                            @click="handleGenerateImageTaskByAi"
+                                        >
+                                            <span class="!inline-flex items-center justify-center gap-1.5">
+                                                <RobotOutlined v-if="!generateLoading" />
+                                                <span>{{ generateLoading ? '正在施展魔法...' : '开始生成' }}</span>
+                                            </span>
+                                        </a-button>
+                                    </div>
                                 </div>
 
                                 <!-- 生成结果预览 -->
@@ -203,7 +302,7 @@ const {
                                                     "
                                                 >
                                                     <span class="flex items-center gap-1.5">
-                                                        <RobotOutlined />换一张
+                                                        <RobotOutlined /><span>换一张</span>
                                                     </span>
                                                 </a-button>
                                                 <a-button
@@ -214,7 +313,7 @@ const {
                                                     @click="handleUploadPictureByUrl"
                                                 >
                                                     <span class="flex items-center gap-1.5">
-                                                        <UploadOutlined v-if="!uploadLoading" />保存至图库
+                                                        <UploadOutlined v-if="!uploadLoading" /><span>保存至图库</span>
                                                     </span>
                                                 </a-button>
                                             </div>
@@ -277,7 +376,7 @@ const {
                                         class="flex items-center justify-center gap-1.5 shadow-sm border-blue-200 text-blue-600 hover:text-blue-700 hover:border-blue-400"
                                     >
                                         <RobotOutlined v-if="!generateTagsLoading" />
-                                        智能提取
+                                        <span>智能提取</span>
                                     </a-button>
                                 </div>
                             </a-form-item>
@@ -294,7 +393,7 @@ const {
                                 >
                                     <span class="flex items-center justify-center gap-1.5">
                                         <SaveOutlined v-if="!loading" />
-                                        {{ id ? '保存修改' : '创建图片' }}
+                                        <span>{{ id ? '保存修改' : '创建图片' }}</span>
                                     </span>
                                 </a-button>
                                 <div class="flex gap-3">
@@ -303,7 +402,7 @@ const {
                                         @click="openCropperModal = true"
                                     >
                                         <span class="flex items-center justify-center gap-1.5">
-                                            <EditOutlined />裁剪
+                                            <EditOutlined /><span>裁剪</span>
                                         </span>
                                     </a-button>
                                     <a-button
@@ -311,7 +410,7 @@ const {
                                         @click="openExpandModal = true"
                                     >
                                         <span class="flex items-center justify-center gap-1.5">
-                                            <ExpandOutlined />AI扩图
+                                            <ExpandOutlined /><span>AI扩图</span>
                                         </span>
                                     </a-button>
                                     <a-button
@@ -319,7 +418,7 @@ const {
                                         @click="openAiEditModal = true"
                                     >
                                         <span class="flex items-center justify-center gap-1.5">
-                                            <BulbOutlined />AI编辑
+                                            <BulbOutlined /><span>AI编辑</span>
                                         </span>
                                     </a-button>
                                 </div>
