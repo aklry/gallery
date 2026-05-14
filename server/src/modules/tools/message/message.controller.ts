@@ -1,6 +1,6 @@
-import { Controller, Get, Post, Body, UseGuards, Req, Sse, MessageEvent, Query } from '@nestjs/common'
+import { Controller, Get, Post, Body, UseGuards, Req, Sse, MessageEvent } from '@nestjs/common'
 import { MessageService } from './message.service'
-import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger'
+import { ApiExcludeEndpoint, ApiOperation, ApiResponse } from '@nestjs/swagger'
 import { MessageVo } from './vo/message.vo'
 import { ResponseService } from '@core/response/response.service'
 import { AuthGuard } from '@identity/auth/auth.guard'

@@ -246,7 +246,7 @@ import {
     createAiGenerateTask,
     getAiGenerateTaskResult
 } from '@/api/picture'
-import type { EditPictureParams, TagCategoryResult, UploadPictureResult } from '@/api/types'
+import type { EditPictureParams, TagCategoryResult } from '@/api/types'
 import { getLoginUser } from '@/api/user'
 import { loginWithWechat } from '@/services/auth/wechat-login'
 import { aiCreateTag } from '@/api/tag'
@@ -315,11 +315,11 @@ const aiTaskId = ref('')
 const canSubmit = computed(() => {
     return Boolean(
         form.filePath &&
-            form.name.trim() &&
-            form.introduction.trim() &&
-            form.category.trim() &&
-            form.tags.length > 0 &&
-            !submitting.value
+        form.name.trim() &&
+        form.introduction.trim() &&
+        form.category.trim() &&
+        form.tags.length > 0 &&
+        !submitting.value
     )
 })
 
@@ -759,12 +759,12 @@ async function handleSubmit() {
 function hasDraftContent() {
     return Boolean(
         form.filePath ||
-            form.name.trim() ||
-            form.introduction.trim() ||
-            form.category.trim() ||
-            form.tags.length > 0 ||
-            aiPrompt.value.trim() ||
-            aiGeneratedUrl.value
+        form.name.trim() ||
+        form.introduction.trim() ||
+        form.category.trim() ||
+        form.tags.length > 0 ||
+        aiPrompt.value.trim() ||
+        aiGeneratedUrl.value
     )
 }
 

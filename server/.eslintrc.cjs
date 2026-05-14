@@ -6,7 +6,7 @@ module.exports = {
         sourceType: 'module',
         extraFileExtensions: ['.vue']
     },
-    plugins: ['@typescript-eslint/eslint-plugin'],
+    plugins: ['@typescript-eslint/eslint-plugin', 'unused-imports'],
     extends: ['plugin:@typescript-eslint/recommended', 'plugin:prettier/recommended'],
     root: true,
     env: {
@@ -21,6 +21,7 @@ module.exports = {
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-namespace': 'off',
         '@typescript-eslint/no-unused-vars': 'off',
-        '@typescript-eslint/no-unsafe-function-type': 'off'
+        '@typescript-eslint/no-unsafe-function-type': 'off',
+        'unused-imports/no-unused-imports': 'error'
     }
 }

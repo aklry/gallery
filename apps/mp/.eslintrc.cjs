@@ -18,7 +18,7 @@ module.exports = {
         'plugin:@typescript-eslint/recommended',
         'plugin:prettier/recommended'
     ],
-    plugins: ['vue', '@typescript-eslint'],
+    plugins: ['vue', '@typescript-eslint', 'unused-imports'],
     ignorePatterns: ['dist', 'node_modules', 'uni_modules'],
     globals: {
         uni: 'readonly',
@@ -38,6 +38,7 @@ module.exports = {
         'no-console': process.env.NODE_ENV === 'production' ? 'error' : 'off',
         'no-debugger': process.env.NODE_ENV === 'production' ? 'error' : 'off',
         'no-undef': 'off',
+        'no-unused-vars': 'off',
         'no-useless-escape': 'off',
 
         '@typescript-eslint/no-unused-vars': 'off',
@@ -50,6 +51,7 @@ module.exports = {
 
         'vue/multi-word-component-names': 'off',
         'vue/no-mutating-props': 'off',
-        'vue/attribute-hyphenation': 'off'
+        'vue/attribute-hyphenation': 'off',
+        'unused-imports/no-unused-imports': 'error'
     }
 }

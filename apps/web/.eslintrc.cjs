@@ -24,7 +24,7 @@ module.exports = {
         'plugin:@typescript-eslint/recommended',
         'plugin:prettier/recommended'
     ],
-    plugins: ['vue', '@typescript-eslint'],
+    plugins: ['vue', '@typescript-eslint', 'unused-imports'],
     /*
      * "off" 或 0    ==>  关闭规则
      * "warn" 或 1   ==>  打开的规则作为警告（不影响代码执行）
@@ -36,6 +36,7 @@ module.exports = {
         'no-multiple-empty-lines': ['warn', { max: 1 }], // 不允许多个空行
         'no-console': process.env.NODE_ENV === 'production' ? 'error' : 'off',
         'no-debugger': process.env.NODE_ENV === 'production' ? 'error' : 'off',
+        'no-unused-vars': 'off',
         'no-unexpected-multiline': 'error', // 禁止空余的多行
         'no-useless-escape': 'off', // 禁止不必要的转义字符
 
@@ -56,6 +57,7 @@ module.exports = {
         'vue/attribute-hyphenation': 'off', // 对模板中的自定义组件强制执行属性命名样式
         'no-constant-condition': 'off', // 禁止在条件中使用常量表达式
         '@typescript-eslint/no-empty-object-type': 'off',
-        'no-undef': 'off'
+        'no-undef': 'off',
+        'unused-imports/no-unused-imports': 'error'
     }
 }

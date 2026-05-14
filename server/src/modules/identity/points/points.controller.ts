@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Req, UseGuards, Query, Body } from '@nestjs/common'
+import { Controller, Get, Post, Req, UseGuards, Body } from '@nestjs/common'
 import { PointsService } from './points.service'
 import { version } from '@core/config'
 import { ResponseService } from '@core/response/response.service'

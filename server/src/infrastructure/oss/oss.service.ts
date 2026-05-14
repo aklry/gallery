@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import * as OSS from 'ali-oss'
 import { isValidUrl } from '@shared/utils'
-import { basename, extname } from 'node:path'
+import { extname } from 'node:path'
 import {
     BusinessStatus,
     OSS_IMAGE_DOMAIN,
