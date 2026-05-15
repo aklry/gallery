@@ -133,10 +133,13 @@ export class UserController {
         @Req() req: Request,
         @Body(new ValidationPipe()) userLoginByWechatDto: UserLoginByWechatDto
     ) {
-        const data = await this.userService.userLoginByWechat(req, userLoginByWechatDto)
+        const { user: data, isNewUser } = await this.userService.userLoginByWechat(req, userLoginByWechatDto)
         req.session.user = data
         this.permissionKit.setSession(data.id, data)
         this.permissionKit.login(data.id)
+        if (isNewUser) {
+            this.pointsService.grantRegisterBonus(data.id).catch(() => {})
+        }
         return this.responseService.success(data)
     }
 

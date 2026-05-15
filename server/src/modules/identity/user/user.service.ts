@@ -27,12 +27,23 @@ import { OssService } from '@infra/oss/oss.service'
 import { EmailService } from '@infra/email/email.service'
 import { RedisService } from '@core/redis/redis.service'
 import { BusinessException } from '@shared/custom-exception'
-import { LOGIN_REDIS_KEY, REGISTER_EMAIL_CODE_REDIS_KEY, REGISTER_REDIS_KEY, USER_RANDOM_PREFIX } from './constant'
+import {
+    LOGIN_REDIS_KEY,
+    REGISTER_EMAIL_CODE_REDIS_KEY,
+    REGISTER_REDIS_KEY,
+    USER_RANDOM_PREFIX,
+    WECHAT_LOGIN_REDIS_KEY
+} from './constant'
 import { WechatMiniProgramService, type WechatSessionIdentity } from './wechat-mini-program.service'
 
 interface WechatUserProfile {
     userName?: string
     userAvatar?: string
+}
+
+interface WechatUserResult {
+    user: any
+    isNewUser: boolean
 }
 
 const USER_AVATAR_UPLOAD_PREFIX = 'avatar'
@@ -63,6 +74,10 @@ export class UserService {
     private readonly loginFailureWindowSeconds = 15 * 60
     private readonly loginFailureBlockThreshold = 5
     private readonly loginFailureBlockSeconds = 15 * 60
+    private readonly wechatCodeIpLimit = 15
+    private readonly wechatCodeIpWindowSeconds = 10 * 60
+    private readonly wechatCodeSessionLimit = 8
+    private readonly wechatCodeSessionWindowSeconds = 10 * 60
 
     constructor(
         private readonly prismaService: PrismaService,
@@ -164,13 +179,17 @@ export class UserService {
     }
 
     async userLoginByWechat(req: Request, userLoginByWechatDto: UserLoginByWechatDto) {
+        await this.assertWechatCodeRateLimit(req)
         const wechatIdentity = await this.wechatMiniProgramService.code2Session(userLoginByWechatDto.code)
         const wechatProfile = this.normalizeWechatUserProfile(userLoginByWechatDto)
         const identity = this.normalizeRateLimitValue(wechatIdentity.openid)
 
         return await this.executeLoginAttempt(req, identity, async () => {
-            const user = await this.findOrCreateWechatUser(wechatIdentity, wechatProfile)
-            return this.buildLoginVo(user)
+            const result = await this.findOrCreateWechatUser(req, wechatIdentity, wechatProfile)
+            return {
+                user: this.buildLoginVo(result.user),
+                isNewUser: result.isNewUser
+            }
         })
     }
 
@@ -486,6 +505,14 @@ export class UserService {
         return `${LOGIN_REDIS_KEY}:block:login:${scope}:${value}`
     }
 
+    private getWechatCodeRateLimitKey(scope: 'ip' | 'session', value: string) {
+        return `${WECHAT_LOGIN_REDIS_KEY}:code:${scope}:${value}`
+    }
+
+    private getWechatRegisterRateLimitKey(scope: 'ip' | 'session' | 'identity', value: string) {
+        return `${WECHAT_LOGIN_REDIS_KEY}:register:${scope}:${value}`
+    }
+
     private getRequestIp(req: Request) {
         return req.ip || req.socket?.remoteAddress || 'unknown'
     }
@@ -503,6 +530,13 @@ export class UserService {
             { scope: 'ip' as const, value: this.normalizeRateLimitValue(this.getRequestIp(req)) },
             { scope: 'session' as const, value: this.normalizeRateLimitValue(this.getSessionId(req)) },
             { scope: 'identity' as const, value: identity }
+        ]
+    }
+
+    private getWechatCodeRateTargets(req: Request) {
+        return [
+            { scope: 'ip' as const, value: this.normalizeRateLimitValue(this.getRequestIp(req)) },
+            { scope: 'session' as const, value: this.normalizeRateLimitValue(this.getSessionId(req)) }
         ]
     }
 
@@ -582,6 +616,48 @@ export class UserService {
                 this.registerIdentityLimit,
                 this.registerIdentityWindowSeconds,
                 '该账号或邮箱注册请求过于频繁，请稍后再试'
+            )
+        ])
+    }
+
+    private async assertWechatCodeRateLimit(req: Request) {
+        const targets = this.getWechatCodeRateTargets(req)
+        await Promise.all([
+            this.consumeRateLimit(
+                this.getWechatCodeRateLimitKey(targets[0].scope, targets[0].value),
+                this.wechatCodeIpLimit,
+                this.wechatCodeIpWindowSeconds,
+                'WeChat login requests are too frequent'
+            ),
+            this.consumeRateLimit(
+                this.getWechatCodeRateLimitKey(targets[1].scope, targets[1].value),
+                this.wechatCodeSessionLimit,
+                this.wechatCodeSessionWindowSeconds,
+                'WeChat login requests are too frequent'
+            )
+        ])
+    }
+
+    private async assertWechatRegisterRateLimit(req: Request, identity: string) {
+        const targets = this.getRegisterRateTargets(req, identity)
+        await Promise.all([
+            this.consumeRateLimit(
+                this.getWechatRegisterRateLimitKey(targets[0].scope, targets[0].value),
+                this.registerIpLimit,
+                this.registerIpWindowSeconds,
+                'WeChat account creation requests are too frequent'
+            ),
+            this.consumeRateLimit(
+                this.getWechatRegisterRateLimitKey(targets[1].scope, targets[1].value),
+                this.registerSessionLimit,
+                this.registerSessionWindowSeconds,
+                'WeChat account creation requests are too frequent'
+            ),
+            this.consumeRateLimit(
+                this.getWechatRegisterRateLimitKey(targets[2].scope, targets[2].value),
+                this.registerIdentityLimit,
+                this.registerIdentityWindowSeconds,
+                'WeChat account creation requests are too frequent'
             )
         ])
     }
@@ -722,7 +798,11 @@ export class UserService {
         return count
     }
 
-    private async findOrCreateWechatUser(wechatIdentity: WechatSessionIdentity, wechatProfile: WechatUserProfile = {}) {
+    private async findOrCreateWechatUser(
+        req: Request,
+        wechatIdentity: WechatSessionIdentity,
+        wechatProfile: WechatUserProfile = {}
+    ): Promise<WechatUserResult> {
         const userDelegate = this.prismaService.user as any
         const existingUser = await userDelegate.findUnique({
             where: {
@@ -731,7 +811,10 @@ export class UserService {
         })
 
         if (existingUser) {
-            return await this.ensureWechatUserProfile(existingUser, wechatIdentity.unionid, wechatProfile)
+            return {
+                user: await this.ensureWechatUserProfile(existingUser, wechatIdentity.unionid, wechatProfile),
+                isNewUser: false
+            }
         }
 
         if (wechatIdentity.unionid) {
@@ -743,29 +826,77 @@ export class UserService {
 
             if (unionUser) {
                 const profileData = this.buildWechatProfileUpdateData(unionUser, undefined, wechatProfile)
-                return await userDelegate.update({
-                    where: {
-                        id: unionUser.id
-                    },
-                    data: {
-                        wxOpenId: wechatIdentity.openid,
-                        ...profileData
-                    }
-                })
+                return {
+                    user: await userDelegate.update({
+                        where: {
+                            id: unionUser.id
+                        },
+                        data: {
+                            wxOpenId: wechatIdentity.openid,
+                            ...profileData
+                        }
+                    }),
+                    isNewUser: false
+                }
             }
         }
 
-        return await userDelegate.create({
-            data: {
-                userAccount: this.buildWechatUserAccount(wechatIdentity.openid),
-                userPassword: await this.encryptPassword(randomUUID()),
-                userName: wechatProfile.userName || this.generateUsername(),
-                ...(wechatProfile.userAvatar ? { userAvatar: wechatProfile.userAvatar } : {}),
-                userRole: UserRole.USER,
-                wxOpenId: wechatIdentity.openid,
-                ...(wechatIdentity.unionid ? { wxUnionId: wechatIdentity.unionid } : {})
+        await this.assertWechatRegisterRateLimit(req, this.normalizeRateLimitValue(wechatIdentity.openid))
+
+        try {
+            return {
+                user: await userDelegate.create({
+                    data: {
+                        userAccount: this.buildWechatUserAccount(wechatIdentity.openid),
+                        userPassword: await this.encryptPassword(randomUUID()),
+                        userName: wechatProfile.userName || this.generateUsername(),
+                        ...(wechatProfile.userAvatar ? { userAvatar: wechatProfile.userAvatar } : {}),
+                        userRole: UserRole.USER,
+                        wxOpenId: wechatIdentity.openid,
+                        ...(wechatIdentity.unionid ? { wxUnionId: wechatIdentity.unionid } : {})
+                    }
+                }),
+                isNewUser: true
+            }
+        } catch (error) {
+            if (!this.isUniqueConstraintError(error)) {
+                throw error
+            }
+
+            const concurrentUser = await this.findWechatUserByIdentity(wechatIdentity)
+            if (!concurrentUser) {
+                throw error
+            }
+
+            return {
+                user: await this.ensureWechatUserProfile(concurrentUser, wechatIdentity.unionid, wechatProfile),
+                isNewUser: false
+            }
+        }
+    }
+
+    private async findWechatUserByIdentity(wechatIdentity: WechatSessionIdentity) {
+        const userDelegate = this.prismaService.user as any
+        const userByOpenId = await userDelegate.findUnique({
+            where: {
+                wxOpenId: wechatIdentity.openid
             }
         })
+        if (userByOpenId || !wechatIdentity.unionid) {
+            return userByOpenId
+        }
+
+        return await userDelegate.findUnique({
+            where: {
+                wxUnionId: wechatIdentity.unionid
+            }
+        })
+    }
+
+    private isUniqueConstraintError(error: unknown) {
+        return Boolean(
+            error && typeof error === 'object' && 'code' in error && (error as { code?: string }).code === 'P2002'
+        )
     }
 
     private async ensureWechatUserProfile(user: any, wxUnionId?: string, wechatProfile: WechatUserProfile = {}) {
