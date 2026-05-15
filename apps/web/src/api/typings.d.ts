@@ -1687,6 +1687,19 @@ declare namespace API {
         path: string
     }
 
+    type SignInCalendarVo = {
+        /** 状态码 */
+        code: number
+        /** 消息 */
+        message: string
+        /** 签到日期列表 */
+        data: string[]
+        /** 时间戳 */
+        timestamp: string
+        /** 路径 */
+        path: string
+    }
+
     type PointsBalanceModel = {
         /** 积分余额 */
         balance: number

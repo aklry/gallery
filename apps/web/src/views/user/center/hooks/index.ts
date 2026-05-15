@@ -7,7 +7,11 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { pictureCollectionControllerFavoritePictureCollectionV1 } from '@/api/pictureCollection'
 import { pictureLikeControllerLikePictureV1 } from '@/api/pictureLike'
-import { pointsControllerGetBalanceV1, pointsControllerSignInV1 } from '@/api/points'
+import {
+    pointsControllerGetBalanceV1,
+    pointsControllerSignInV1,
+    pointsControllerGetSignInCalendarV1
+} from '@/api/points'
 
 type ActionTabKey = 'likes' | 'collections'
 
@@ -56,6 +60,49 @@ const useUserCenter = () => {
     const pointsBalance = ref(0)
     const signInLoading = ref(false)
     const hasSignedIn = ref(false)
+
+    // Calendar state
+    const calendarVisible = ref(false)
+    const currentYear = ref(new Date().getFullYear())
+    const currentMonth = ref(new Date().getMonth() + 1)
+    const signedDates = ref<string[]>([])
+
+    const calendarDays = computed(() => {
+        const year = currentYear.value
+        const month = currentMonth.value
+        const firstDay = new Date(`${year}-${String(month).padStart(2, '0')}-01T00:00:00+08:00`)
+        const startingDayOfWeek = firstDay.getDay() // 0 is Sunday, 1 is Monday
+
+        const daysInMonth = new Date(year, month, 0).getDate()
+
+        const days = []
+        for (let i = 0; i < startingDayOfWeek; i++) {
+            days.push({ empty: true })
+        }
+
+        const todayStr = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
+            .toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
+            .replace(/\//g, '-')
+            .split('-')
+            .map(x => x.padStart(2, '0'))
+            .join('-')
+
+        for (let i = 1; i <= daysInMonth; i++) {
+            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(i).padStart(2, '0')}`
+            const isToday = dateStr === todayStr
+            const isFuture = dateStr > todayStr
+            const signed = signedDates.value.includes(dateStr)
+            days.push({
+                empty: false,
+                date: i,
+                dateStr,
+                isToday,
+                isFuture,
+                signed
+            })
+        }
+        return days
+    })
 
     const isAdmin = computed(() => userInfo.value.userRole === 'admin')
     const currentTabState = computed(() => actionTabs[activeTab.value])
@@ -237,24 +284,62 @@ const useUserCenter = () => {
         }
     }
 
-    const handleSignIn = async () => {
+    const fetchCalendarData = async () => {
+        if (!userInfo.value.id) return
+        try {
+            const res = await pointsControllerGetSignInCalendarV1({
+                year: String(currentYear.value),
+                month: String(currentMonth.value)
+            })
+            if (res.code === 1) {
+                signedDates.value = res.data
+            }
+        } catch (e) {
+            console.error('获取签到日历失败', e)
+        }
+    }
+
+    const openCalendar = () => {
+        currentYear.value = new Date().getFullYear()
+        currentMonth.value = new Date().getMonth() + 1
+        calendarVisible.value = true
+        void fetchCalendarData()
+    }
+
+    const handleMonthChange = (delta: number) => {
+        let m = currentMonth.value + delta
+        let y = currentYear.value
+        if (m < 1) {
+            m = 12
+            y--
+        } else if (m > 12) {
+            m = 1
+            y++
+        }
+        currentMonth.value = m
+        currentYear.value = y
+        void fetchCalendarData()
+    }
+
+    const handleSignIn = async (dateStr?: string) => {
         signInLoading.value = true
         try {
-            const res = await pointsControllerSignInV1()
+            const res = await pointsControllerSignInV1(dateStr ? { date: dateStr } : {})
             if (res.code === 1) {
-                if (res.data.points > 0) {
-                    pointsBalance.value += res.data.points
-                    hasSignedIn.value = true
-                    message.success(`${res.data.message} +${res.data.points}积分`)
+                if (res.data.points > 0 || res.data.message.includes('成功')) {
+                    message.success(res.data.message)
                 } else {
-                    hasSignedIn.value = true
                     message.info(res.data.message)
                 }
+                await fetchBalance()
+                if (calendarVisible.value) {
+                    await fetchCalendarData()
+                }
             } else {
-                message.error(res.message || '签到失败')
+                message.error(res.message || '操作失败')
             }
-        } catch {
-            message.error('签到失败')
+        } catch (error: any) {
+            message.error(error?.response?.data?.message || '操作失败')
         } finally {
             signInLoading.value = false
         }
@@ -286,6 +371,13 @@ const useUserCenter = () => {
         pointsBalance,
         signInLoading,
         hasSignedIn,
+        calendarVisible,
+        currentYear,
+        currentMonth,
+        signedDates,
+        calendarDays,
+        openCalendar,
+        handleMonthChange,
         handleOk,
         handleUploadSuccess,
         handleEdit,

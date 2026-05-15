@@ -3,9 +3,13 @@
 import ryRequest from '../services'
 
 /** 每日签到 POST /api/v1/points/sign-in */
-export async function pointsControllerSignInV1(options?: { [key: string]: any }) {
+export async function pointsControllerSignInV1(body?: { date?: string }, options?: { [key: string]: any }) {
     return ryRequest.request<API.SignInVo>('/api/v1/points/sign-in', {
         method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        data: body,
         ...(options || {})
     })
 }
@@ -26,6 +30,23 @@ export async function pointsControllerGetRecordsV1(body: API.QueryPointsRecordDt
             'Content-Type': 'application/json'
         },
         data: body,
+        ...(options || {})
+    })
+}
+
+/** 获取签到日历 GET /api/v1/points/sign-in/calendar */
+export async function pointsControllerGetSignInCalendarV1(
+    params: {
+        year: string
+        month: string
+    },
+    options?: { [key: string]: any }
+) {
+    return ryRequest.request<API.SignInCalendarVo>('/api/v1/points/sign-in/calendar', {
+        method: 'GET',
+        params: {
+            ...params
+        },
         ...(options || {})
     })
 }

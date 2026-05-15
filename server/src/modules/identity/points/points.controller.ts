@@ -6,7 +6,7 @@ import { AuthGuard } from '@identity/auth/auth.guard'
 import { ApiOperation, ApiResponse } from '@nestjs/swagger'
 import { Request } from 'express'
 import { PointsBalanceVo, SignInVo, PointsRecordPageVo } from './vo'
-import { QueryPointsRecordDto } from './dto'
+import { QueryPointsRecordDto, SignInDto, QuerySignInCalendarDto } from './dto'
 import { ValidationPipe } from '@shared/pipe/validation.pipe'
 
 @Controller({
@@ -22,10 +22,24 @@ export class PointsController {
     @Post('/sign-in')
     @UseGuards(AuthGuard)
     @ApiResponse({ type: SignInVo })
-    @ApiOperation({ summary: '每日签到' })
-    async signIn(@Req() req: Request) {
+    @ApiOperation({ summary: '每日签到及补签' })
+    async signIn(@Req() req: Request, @Body(new ValidationPipe()) dto: SignInDto) {
         const user = req.session.user
-        const result = await this.pointsService.signIn(user.id)
+        const result = await this.pointsService.signIn(user.id, dto.date)
+        return this.responseService.success(result)
+    }
+
+    @Get('/sign-in/calendar')
+    @UseGuards(AuthGuard)
+    @ApiOperation({ summary: '获取签到日历' })
+    async getSignCalendar(@Req() req: Request, @Req() queryReq: Request) {
+        // Query parameters
+        const user = req.session.user
+        const query = queryReq.query as any
+        const dto = new QuerySignInCalendarDto()
+        dto.year = query.year
+        dto.month = query.month
+        const result = await this.pointsService.getSignCalendar(user.id, dto.year, dto.month)
         return this.responseService.success(result)
     }
 

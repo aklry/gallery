@@ -8,7 +8,9 @@ import {
     POINTS_REGISTER_BONUS_KEY,
     POINTS_DAILY_SIGN_IN_KEY,
     POINTS_REGISTER_BONUS_AMOUNT,
-    POINTS_DAILY_SIGN_IN_AMOUNT
+    POINTS_DAILY_SIGN_IN_AMOUNT,
+    POINTS_STREAK_7_AMOUNT,
+    POINTS_STREAK_30_AMOUNT
 } from './constant'
 import { QueryPointsRecordDto } from './dto'
 
@@ -19,8 +21,16 @@ export class PointsService {
         private readonly redisService: RedisService
     ) {}
 
+    private formatDate(d: Date): string {
+        const year = d.getFullYear()
+        const month = String(d.getMonth() + 1).padStart(2, '0')
+        const day = String(d.getDate()).padStart(2, '0')
+        return `${year}-${month}-${day}`
+    }
+
     private getTodayStr(): string {
-        return new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
+        const shanghaiNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
+        return this.formatDate(shanghaiNow)
     }
 
     private getSecondsUntilMidnight(): number {
@@ -66,26 +76,147 @@ export class PointsService {
         return POINTS_REGISTER_BONUS_AMOUNT
     }
 
-    async signIn(userId: string): Promise<{ points: number; message: string }> {
-        const dateStr = this.getTodayStr()
+    async signIn(userId: string, targetDate?: string): Promise<{ points: number; message: string }> {
+        const todayStr = this.getTodayStr()
+        const dateStr = targetDate || todayStr
+
+        if (dateStr > todayStr) {
+            throw new BusinessException('无法签到未来日期', BusinessStatus.PARAMS_ERROR.code)
+        }
+        const isRetroactive = dateStr < todayStr
+
+        const todayMonth = todayStr.substring(0, 7)
+        const targetMonth = dateStr.substring(0, 7)
+        if (isRetroactive && targetMonth !== todayMonth) {
+            throw new BusinessException('只能补签本月内的漏签', BusinessStatus.PARAMS_ERROR.code)
+        }
+
         const key = POINTS_DAILY_SIGN_IN_KEY(userId, dateStr)
         const acquired = await this.tryAcquireDailyLock(key)
         if (!acquired) {
-            return { points: 0, message: '今日已签到' }
+            return { points: 0, message: isRetroactive ? '该日已签到' : '今日已签到' }
         }
+
         const startOfDay = this.getStartOfDay()
+
         const existing = await this.prisma.points_record.findFirst({
             where: {
                 userId,
                 type: PointsRecordType.DAILY_SIGN_IN,
-                createTime: { gte: startOfDay }
+                OR: [
+                    { bizId: dateStr },
+                    // 兼容旧数据
+                    {
+                        bizId: null,
+                        createTime: {
+                            gte: new Date(dateStr + 'T00:00:00+08:00'),
+                            lt: new Date(new Date(dateStr + 'T00:00:00+08:00').getTime() + 86400000)
+                        }
+                    }
+                ]
             }
         })
         if (existing) {
-            return { points: 0, message: '今日已签到' }
+            return { points: 0, message: isRetroactive ? '该日已签到' : '今日已签到' }
         }
-        await this.addPoints(userId, POINTS_DAILY_SIGN_IN_AMOUNT, PointsRecordType.DAILY_SIGN_IN, '每日签到')
-        return { points: POINTS_DAILY_SIGN_IN_AMOUNT, message: '签到成功' }
+
+        let basePoints = POINTS_DAILY_SIGN_IN_AMOUNT
+        if (isRetroactive) {
+            const hasEnough = await this.deductPoints(userId, 5, undefined, dateStr)
+            if (!hasEnough) {
+                // deductPoints 会自动抛出积分不足异常
+                return { points: 0, message: '积分不足以补签' }
+            }
+            basePoints = 0
+        }
+
+        const streakBonus = await this.calculateStreakBonus(userId, dateStr)
+        const totalPoints = basePoints + streakBonus
+
+        await this.addPoints(
+            userId,
+            totalPoints,
+            PointsRecordType.DAILY_SIGN_IN,
+            isRetroactive
+                ? '补签' + (streakBonus > 0 ? '(含连签奖励)' : '')
+                : '每日签到' + (streakBonus > 0 ? '(含连签奖励)' : ''),
+            dateStr
+        )
+
+        let message = isRetroactive ? '补签成功' : '签到成功'
+        if (streakBonus > 0) {
+            message += `，触发连签奖励额外获得${streakBonus}积分`
+        }
+
+        return { points: totalPoints, message }
+    }
+
+    private async calculateStreakBonus(userId: string, targetDateStr: string): Promise<number> {
+        const records = await this.prisma.points_record.findMany({
+            where: { userId, type: PointsRecordType.DAILY_SIGN_IN },
+            orderBy: { createTime: 'desc' },
+            take: 60
+        })
+
+        const signedDates = new Set<string>()
+        records.forEach(r => {
+            let ds = r.bizId
+            if (!ds) {
+                const d = new Date(r.createTime.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
+                ds = this.formatDate(d)
+            }
+            if (ds) signedDates.add(ds)
+        })
+
+        const targetDateObj = new Date(targetDateStr + 'T12:00:00+08:00')
+
+        let A = 0
+        let tempDate = new Date(targetDateObj)
+        while (true) {
+            tempDate.setDate(tempDate.getDate() - 1)
+            if (signedDates.has(this.formatDate(tempDate))) A++
+            else break
+        }
+
+        let B = 0
+        tempDate = new Date(targetDateObj)
+        while (true) {
+            tempDate.setDate(tempDate.getDate() + 1)
+            if (signedDates.has(this.formatDate(tempDate))) B++
+            else break
+        }
+
+        const currentStreak = A + B + 1
+        let bonus = 0
+        if (A < 30 && B < 30 && currentStreak >= 30) {
+            bonus += POINTS_STREAK_30_AMOUNT
+        } else if (A < 7 && B < 7 && currentStreak >= 7) {
+            bonus += POINTS_STREAK_7_AMOUNT
+        }
+        return bonus
+    }
+
+    async getSignCalendar(userId: string, year: string, month: string): Promise<string[]> {
+        const records = await this.prisma.points_record.findMany({
+            where: { userId, type: PointsRecordType.DAILY_SIGN_IN },
+            orderBy: { createTime: 'desc' },
+            take: 100 // 足以覆盖最近两个月的签到
+        })
+
+        const targetPrefix = `${year}-${String(month).padStart(2, '0')}-`
+        const signedDates = new Set<string>()
+
+        records.forEach(r => {
+            let ds = r.bizId
+            if (!ds) {
+                const d = new Date(r.createTime.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
+                ds = this.formatDate(d)
+            }
+            if (ds && ds.startsWith(targetPrefix)) {
+                signedDates.add(ds)
+            }
+        })
+        return Array.from(signedDates)
     }
 
     async deductPoints(userId: string, amount: number, userRole?: string, bizId?: string): Promise<boolean> {
@@ -155,20 +286,31 @@ export class PointsService {
         const dateStr = this.getTodayStr()
         const key = POINTS_DAILY_SIGN_IN_KEY(userId, dateStr)
         let hasSignedIn = false
-        try {
-            const client = this.redisService.getClient()
-            hasSignedIn = (await client.get(key)) === '1'
-        } catch {
-            // Redis down, check DB
+
+        const checkDbForSignIn = async () => {
             const startOfDay = this.getStartOfDay()
             const existing = await this.prisma.points_record.findFirst({
                 where: {
                     userId,
                     type: PointsRecordType.DAILY_SIGN_IN,
-                    createTime: { gte: startOfDay }
+                    OR: [{ bizId: dateStr }, { bizId: null, createTime: { gte: startOfDay } }]
                 }
             })
-            hasSignedIn = !!existing
+            return !!existing
+        }
+
+        try {
+            const client = this.redisService.getClient()
+            hasSignedIn = (await client.get(key)) === '1'
+            if (!hasSignedIn) {
+                hasSignedIn = await checkDbForSignIn()
+                if (hasSignedIn) {
+                    await client.set(key, '1', { EX: this.getSecondsUntilMidnight() })
+                }
+            }
+        } catch {
+            // Redis down, check DB
+            hasSignedIn = await checkDbForSignIn()
         }
         if (userRole === 'admin') {
             return { balance: 99999, hasSignedIn }
