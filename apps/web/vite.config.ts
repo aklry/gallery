@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
                     }
                 }
             })
-        ],
+        ] as any,
         resolve: {
             alias: {
                 '@': fileURLToPath(new URL('./src', import.meta.url)),
