@@ -41,3 +41,8 @@ export function listPointRecords(current = '1', pageSize = '10') {
         pageSize
     })
 }
+
+/** 获取签到日历 */
+export function getSignInCalendar(year: string | number, month: string | number) {
+    return http.get<string[]>(`/api/v1/points/sign-in/calendar?year=${year}&month=${month}`)
+}

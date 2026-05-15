@@ -68,6 +68,12 @@
             "style": {
                 "navigationBarTitleText": "隐私权政策"
             }
+        },
+        {
+            "path": "pages/about/index",
+            "style": {
+                "navigationBarTitleText": "关于图库"
+            }
         }
     ],
     "tabBar": {

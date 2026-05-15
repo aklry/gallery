@@ -309,8 +309,7 @@ page {
 /* 签到卡片 */
 .signin-card {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     border-radius: 28rpx;
     padding: 32rpx;
@@ -340,6 +339,13 @@ page {
         border-radius: 50%;
         background: rgb(255 255 255 / 6%);
     }
+}
+
+.signin-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
 }
 
 .signin-card__left {
@@ -393,6 +399,24 @@ page {
     }
 }
 
+.signin-card__btn--breathing {
+    animation: breathing 2s infinite ease-in-out;
+}
+
+@keyframes breathing {
+    0% {
+        box-shadow: 0 0 0 0 rgb(255 255 255 / 40%);
+    }
+
+    50% {
+        box-shadow: 0 0 0 16rpx rgb(255 255 255 / 0%);
+    }
+
+    100% {
+        box-shadow: 0 0 0 0 rgb(255 255 255 / 0%);
+    }
+}
+
 .signin-card__btn--done {
     background: rgb(255 255 255 / 20%);
     backdrop-filter: blur(4px);
@@ -405,6 +429,56 @@ page {
 }
 
 .signin-card__btn--done .signin-card__btn-text {
+    color: #fff;
+}
+
+.signin-card__week {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 32rpx;
+    z-index: 1;
+}
+
+.sc-week-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12rpx;
+    opacity: 0.8;
+}
+
+.sc-week-day--today {
+    opacity: 1;
+}
+
+.sc-week-circle {
+    width: 48rpx;
+    height: 48rpx;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 20%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24rpx;
+    color: #fff;
+}
+
+.sc-week-circle--signed {
+    background: #fff;
+    color: #10b981;
+}
+
+.sc-week-circle--missed {
+    background: rgb(0 0 0 / 10%);
+    color: rgb(255 255 255 / 60%);
+}
+
+.sc-coin-mini {
+    font-size: 24rpx;
+}
+
+.sc-week-name {
+    font-size: 22rpx;
     color: #fff;
 }
 
@@ -550,3 +624,6 @@ page {
         filter: var(--icon-filter);
     }
 }
+
+
+

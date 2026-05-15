@@ -1,0 +1,80 @@
+.about-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--page-bg);
+    box-sizing: border-box;
+    padding: 64rpx 32rpx;
+}
+
+.about-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 120rpx;
+    width: 100%;
+}
+
+.logo-wrapper {
+    width: 200rpx;
+    height: 200rpx;
+    background: #fff;
+    border-radius: 40rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 16rpx 32rpx rgb(0 0 0 / 5%);
+    margin-bottom: 40rpx;
+}
+
+.app-logo {
+    width: 160rpx;
+    height: 160rpx;
+}
+
+.app-name {
+    font-size: 44rpx;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 16rpx;
+}
+
+.app-version {
+    font-size: 28rpx;
+    margin-bottom: 48rpx;
+    background: rgb(16 185 129 / 10%);
+    color: #10b981;
+    padding: 8rpx 24rpx;
+    border-radius: 100rpx;
+    font-weight: 600;
+}
+
+.app-desc {
+    font-size: 28rpx;
+    color: var(--text-secondary);
+    text-align: center;
+    line-height: 1.6;
+    max-width: 80%;
+}
+
+.page-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48rpx 0 24rpx;
+    gap: 12rpx;
+}
+
+.icp-text {
+    font-size: 24rpx;
+    color: #3b82f6;
+    text-align: center;
+}
+
+.copyright-text {
+    font-size: 22rpx;
+    color: var(--text-muted);
+    text-align: center;
+}

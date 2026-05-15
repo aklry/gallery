@@ -47,24 +47,26 @@
         </view>
 
         <!-- 签到卡片 -->
-        <view v-if="isLoggedIn" class="signin-card">
-            <view class="signin-card__left">
-                <view class="signin-card__icon-wrap">
-                    <text class="signin-card__coin-icon">&#x1FA99;</text>
+        <view v-if="isLoggedIn" class="signin-card" @tap="showCalendarPopup = true">
+            <view class="signin-card__header">
+                <view class="signin-card__left">
+                    <view class="signin-card__icon-wrap">
+                        <text class="signin-card__coin-icon">&#x1FA99;</text>
+                    </view>
+                    <view class="signin-card__info">
+                        <text class="signin-card__title">每日签到</text>
+                        <text class="signin-card__desc">
+                            {{ signInStatus.signedIn ? '今日已签到，明天再来~' : '签到获取积分，积分可兑换 AI 功能' }}
+                        </text>
+                    </view>
                 </view>
-                <view class="signin-card__info">
-                    <text class="signin-card__title">每日签到</text>
-                    <text class="signin-card__desc">
-                        {{ signInStatus.signedIn ? '今日已签到，明天再来~' : '签到获取积分，积分可兑换 AI 功能' }}
-                    </text>
+                <view
+                    class="signin-card__btn"
+                    :class="{ 'signin-card__btn--done': signInStatus.signedIn }"
+                    @tap.stop="handleSignIn"
+                >
+                    <text class="signin-card__btn-text">{{ signInStatus.signedIn ? '已签到' : '签到' }}</text>
                 </view>
-            </view>
-            <view
-                class="signin-card__btn"
-                :class="{ 'signin-card__btn--done': signInStatus.signedIn }"
-                @tap="handleSignIn"
-            >
-                <text class="signin-card__btn-text">{{ signInStatus.signedIn ? '已签到' : '签到' }}</text>
             </view>
         </view>
 
@@ -94,7 +96,7 @@
                 <text class="menu-text">隐私权政策</text>
                 <image class="menu-arrow" :src="arrowIcon" />
             </view>
-            <view class="menu-item" hover-class="menu-item--hover">
+            <view class="menu-item" hover-class="menu-item--hover" @tap="navigateToAbout">
                 <view class="menu-icon-wrapper bg-violet">
                     <image class="menu-icon" :src="infoIcon" />
                 </view>
@@ -161,6 +163,7 @@
                 </view>
             </view>
         </view>
+        <SignInCalendarPopup v-model="showCalendarPopup" :balance="signInStatus.balance" :signed-dates="signedDates" />
 
         <PolicyConsentModal ref="consentModalRef" />
         <app-tabbar :current="2" />
@@ -172,7 +175,7 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { listMyPictures, listPictures } from '@/api/picture'
 import { editUser, getLoginUser, logout, uploadUserAvatarFromSource } from '@/api/user'
-import { getPointsBalance, signIn as signInApi } from '@/api/point'
+import { getPointsBalance, signIn as signInApi, getSignInCalendar } from '@/api/point'
 import type { UserInfo } from '@/api/types'
 import { AUTH_EXPIRED_EVENT } from '@/constants/api'
 import { clearStoredCookie, RequestError } from '@/services/request'
@@ -182,6 +185,7 @@ import { buildActionListUrl, type ActionTabKey } from './action-list'
 import { MY_PICTURES_PAGE_PATH } from './my-pictures'
 import { POINT_DETAIL_PAGE_PATH } from './point-detail'
 import PolicyConsentModal from '@/components/policy-consent-modal.vue'
+import SignInCalendarPopup from './components/sign-in-calendar-popup.vue'
 
 // 将 SVG 转换为 Data URI
 function buildDataUri(svg: string) {
@@ -231,6 +235,13 @@ const signInStatus = reactive({
 })
 const signInLoading = ref(false)
 const consentModalRef = ref<InstanceType<typeof PolicyConsentModal> | null>(null)
+const showCalendarPopup = ref(false)
+const signedDates = ref<string[]>([])
+
+const currentMonthStr = computed(() => {
+    const d = new Date()
+    return { year: d.getFullYear(), month: d.getMonth() + 1 }
+})
 
 const isLoggedIn = computed(() => Boolean(loginUser.value?.id))
 const displayAvatar = computed(() => wechatAvatar.value || loginUser.value?.userAvatar || defaultAvatar)
@@ -342,10 +353,22 @@ async function refreshActionData() {
     await fetchActionStats()
 }
 
+async function fetchSignInCalendar() {
+    if (!isLoggedIn.value) return
+    const { year, month } = currentMonthStr.value
+    try {
+        const res = await getSignInCalendar(year, month)
+        signedDates.value = res || []
+    } catch (e) {
+        console.error(e)
+    }
+}
+
 async function fetchSignInStatus() {
     if (!isLoggedIn.value) {
         signInStatus.signedIn = false
         signInStatus.balance = 0
+        signedDates.value = []
         return
     }
 
@@ -353,6 +376,7 @@ async function fetchSignInStatus() {
         const result = await getPointsBalance()
         signInStatus.signedIn = result.hasSignedIn
         signInStatus.balance = result.balance
+        await fetchSignInCalendar()
     } catch {
         signInStatus.signedIn = false
     }
@@ -369,6 +393,8 @@ async function handleSignIn() {
         const result = await signInApi()
         signInStatus.signedIn = true
         signInStatus.balance += result.points
+        await fetchSignInCalendar()
+        uni.vibrateShort()
         uni.showToast({
             title: result.message || `签到成功 +${result.points} 积分`,
             icon: 'success'
@@ -449,6 +475,10 @@ function navigateToUserAgreement() {
 
 function navigateToPrivacyPolicy() {
     uni.navigateTo({ url: '/pages/policy/privacy-policy' })
+}
+
+function navigateToAbout() {
+    uni.navigateTo({ url: '/pages/about/index' })
 }
 
 async function handleCompleteWechatProfile() {
