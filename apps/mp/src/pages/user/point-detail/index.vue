@@ -41,7 +41,6 @@
                             <text class="record-type">{{ getPointRecordTypeText(record.type) }}</text>
                             <text class="record-time">{{ formatPointRecordTime(record.createTime) }}</text>
                         </view>
-                        <text v-if="record.bizId" class="record-biz">业务ID {{ record.bizId }}</text>
                     </view>
                 </view>
 
