@@ -87,13 +87,13 @@ export class AppModule implements NestModule {
                     store: new RedisStore({
                         client: this.redisService.getClient(),
                         prefix: `huayunjian:session`,
-                        ttl: 86400
+                        ttl: 30 * 86400 // 1个月
                     }),
                     secret: SECRET_KEY,
                     resave: false,
                     saveUninitialized: false,
                     cookie: {
-                        maxAge: 86400 * 1000,
+                        maxAge: 30 * 86400 * 1000, // 1个月
                         httpOnly: true,
                         secure: false
                     },
