@@ -2,10 +2,10 @@
     <view class="policy-page">
         <view class="policy-content">
             <view class="policy-title">隐私权政策</view>
-            <view class="policy-update">更新日期：2026年5月12日 &nbsp;|&nbsp; 生效日期：2026年5月12日</view>
+            <view class="policy-update">更新日期：2026年5月16日 &nbsp;|&nbsp; 生效日期：2026年5月16日</view>
 
             <view class="policy-intro">
-                映刻图库"我们"或"本平台"）非常重视您的个人信息和隐私保护。本隐私权政策旨在向您说明我们如何收集、使用、存储、共享和保护您的个人信息，以及您享有的相关权利。
+                映刻图库（以下简称"我们"或"本平台"）非常重视您的个人信息和隐私保护。本隐私权政策旨在向您说明我们如何收集、使用、存储、共享和保护您的个人信息，以及您享有的相关权利。
             </view>
 
             <view class="policy-section">
@@ -18,8 +18,8 @@
                     <text class="list-item">- 微信 OpenID：用于识别您的用户身份。</text>
 
                     <view class="section-subtitle">2. 您主动提供的信息</view>
-                    <text class="list-item">- 您上传的图片内容及相关描述信息；</text>
-                    <text class="list-item">- 您在平台上发布的评论、点赞、收藏等互动信息。</text>
+                    <text class="list-item">- 您在平台上进行的点赞、收藏等互动信息；</text>
+                    <text class="list-item">- 您通过客服、反馈或其他方式主动提供的信息。</text>
 
                     <view class="section-subtitle">3. 设备与使用信息</view>
                     <text class="list-item">- 浏览记录：用于为您提供浏览足迹功能；</text>
@@ -35,8 +35,8 @@
                         <text class="list-item">1. 提供、维护和改进我们的服务；</text>
                         <text class="list-item">2. 创建和管理您的用户账号；</text>
                         <text class="list-item">3. 展示您的个人信息（头像、昵称）；</text>
-                        <text class="list-item">4. 处理您上传的图片并通过审核后展示；</text>
-                        <text class="list-item">5. 向您发送消息通知（如图片审核结果）；</text>
+                        <text class="list-item">4. 处理图片浏览、搜索、点赞、收藏等服务请求；</text>
+                        <text class="list-item">5. 向您发送与账号、互动或系统公告相关的消息通知；</text>
                         <text class="list-item">6. 管理积分系统和签到功能；</text>
                         <text class="list-item">7. 保障平台安全，预防和处理违法违规行为；</text>
                         <text class="list-item">8. 统计和分析以改善用户体验。</text>
@@ -81,7 +81,7 @@
                     您对您的个人信息享有以下权利：
                     <view class="section-list">
                         <text class="list-item">1. 查询和更正：您可以在"我的"页面查看和修改您的个人信息；</text>
-                        <text class="list-item">2. 删除：您可以删除您上传的图片和相关操作记录；</text>
+                        <text class="list-item">2. 删除：您可以清除搜索记录、浏览记录及其他可由您管理的操作记录；</text>
                         <text class="list-item"
                             >3. 注销账号：您可以通过联系平台运营方申请注销账号，注销后我们将删除您的个人信息；</text
                         >

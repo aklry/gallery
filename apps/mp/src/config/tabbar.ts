@@ -27,10 +27,6 @@ const baseList: AppTabBarItem[] = [
         openType: 'switchTab'
     },
     {
-        pagePath: '/pages/picture/create/index',
-        openType: 'navigate'
-    },
-    {
         pagePath: '/pages/user/index',
         iconPath: '/static/my.png',
         selectedIconPath: '/static/my_active.png',

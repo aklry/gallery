@@ -39,12 +39,6 @@
             }
         },
         {
-            "path": "pages/picture/create/index",
-            "style": {
-                "navigationBarTitleText": "上传图片"
-            }
-        },
-        {
             "path": "pages/search/index",
             "style": {
                 "navigationBarTitleText": "搜索"

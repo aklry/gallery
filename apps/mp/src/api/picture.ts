@@ -1,14 +1,12 @@
-import { http, uploadFile } from '@/services/request'
+import { http } from '@/services/request'
 import type {
-    EditPictureParams,
     PageRequest,
     PageResult,
     PictureDetail,
     PictureItem,
     QueryPictureParams,
     RecommendPictureParams,
-    TagCategoryResult,
-    UploadPictureResult
+    TagCategoryResult
 } from './types'
 
 export function recommendPictures(params: RecommendPictureParams) {
@@ -37,55 +35,4 @@ export function getPictureDetail(id: string) {
 
 export function getPictureTagCategory() {
     return http.get<TagCategoryResult>('/api/v1/picture/tag_category')
-}
-
-export function uploadPicture(filePath: string, formData?: { id?: string; spaceId?: string }) {
-    return uploadFile<UploadPictureResult>('/api/v1/picture/upload', {
-        filePath,
-        formData
-    })
-}
-
-export function editPicture(params: EditPictureParams) {
-    return http.post<boolean, EditPictureParams>('/api/v1/picture/edit', params)
-}
-
-export async function createPictureByFile(
-    filePath: string,
-    params: Omit<EditPictureParams, 'id' | 'url' | 'thumbnailUrl'>
-) {
-    const uploaded = await uploadPicture(filePath)
-
-    await editPicture({
-        id: uploaded.id,
-        name: params.name,
-        introduction: params.introduction,
-        category: params.category,
-        tags: params.tags,
-        url: uploaded.url,
-        thumbnailUrl: uploaded.thumbnailUrl
-    })
-
-    return uploaded
-}
-
-export interface AiGenerateTaskResult {
-    request_id: string
-    output: {
-        task_id: string
-        task_status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
-        results?: Array<{ url: string; orig_prompt: string; actual_prompt: string }>
-        task_metrics?: { TOTAL: number; SUCCEEDED: number; FAILED: number }
-        submit_time?: string
-        end_time?: string
-    }
-    usage?: { image_count: number }
-}
-
-export function createAiGenerateTask(text: string) {
-    return http.post<AiGenerateTaskResult, { text: string }>('/api/v1/picture/ai/generate/image_task', { text })
-}
-
-export function getAiGenerateTaskResult(taskId: string) {
-    return http.get<AiGenerateTaskResult>(`/api/v1/picture/ai/generate/image/${taskId}`)
 }

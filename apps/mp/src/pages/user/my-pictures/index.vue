@@ -13,7 +13,6 @@
                 >
                     刷新
                 </view>
-                <view class="panel__button" hover-class="panel__button--hover" @tap="handleUploadTap">发布图片</view>
             </view>
         </view>
 
@@ -32,8 +31,7 @@
 
             <view v-else-if="!state.list.length" class="state">
                 <text class="state__title">还没有发布图片</text>
-                <text class="state__desc">发布后的图片会先进入审核流程，审核结果会在这里展示。</text>
-                <view class="state__button" hover-class="state__button--hover" @tap="handleUploadTap">去发布</view>
+                <text class="state__desc">这里会展示你的历史发布记录和审核结果。</text>
             </view>
 
             <view v-else class="list">
@@ -155,12 +153,6 @@ async function handleReachBottom() {
     if (hasMyPictureMore(state)) {
         await fetchMyPictures()
     }
-}
-
-function handleUploadTap() {
-    uni.navigateTo({
-        url: '/pages/picture/create/index'
-    })
 }
 
 function handlePictureTap(pictureId: string) {

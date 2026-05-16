@@ -166,7 +166,7 @@
         <SignInCalendarPopup v-model="showCalendarPopup" :balance="signInStatus.balance" :signed-dates="signedDates" />
 
         <PolicyConsentModal ref="consentModalRef" />
-        <app-tabbar :current="2" />
+        <app-tabbar :current="1" />
     </view>
 </template>
 
