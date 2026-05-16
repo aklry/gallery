@@ -41,15 +41,15 @@ export enum SpaceLevelEnum {
 export const SpaceLevelMap = {
     [SpaceLevelEnum.FREE]: {
         text: '免费版',
-        color: 'blue'
+        color: '#2db7f5'
     },
     [SpaceLevelEnum.BASIC]: {
         text: '基础版',
-        color: 'green'
+        color: '#87d068'
     },
     [SpaceLevelEnum.PREMIUM]: {
         text: '高级版',
-        color: 'red'
+        color: '#f50'
     }
 }
 
@@ -58,4 +58,27 @@ export const SpaceLevelOptions = Object.values(SpaceLevelEnum)
     .map(level => ({
         label: SpaceLevelMap[level as keyof typeof SpaceLevelMap].text,
         value: level
+    }))
+
+export enum SpaceTypeEnum {
+    PRIVATE = 0,
+    TEAM = 1
+}
+
+export const SpaceTypeMap = {
+    [SpaceTypeEnum.PRIVATE]: {
+        text: '私有空间',
+        color: '#87d068'
+    },
+    [SpaceTypeEnum.TEAM]: {
+        text: '团队空间',
+        color: '#108ee9'
+    }
+}
+
+export const SpaceTypeOptions = Object.values(SpaceTypeEnum)
+    .splice(2)
+    .map(type => ({
+        label: SpaceTypeMap[type as keyof typeof SpaceTypeMap].text,
+        value: type
     }))

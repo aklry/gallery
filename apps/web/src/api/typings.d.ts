@@ -1365,6 +1365,8 @@ declare namespace API {
         maxSize?: number
         /** 空间图片最大数量 */
         maxCount?: number
+        /** 空间类型 */
+        spaceType?: number
     }
 
     type UpdateSpaceVo = {

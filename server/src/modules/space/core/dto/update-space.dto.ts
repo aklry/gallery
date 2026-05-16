@@ -23,4 +23,8 @@ export class UpdateSpaceDto {
     @IsNumber()
     @IsOptional()
     maxCount?: bigint
+    @IsOptional()
+    @ApiProperty({ description: '空间类型', required: true })
+    @IsNumber()
+    spaceType?: number
 }

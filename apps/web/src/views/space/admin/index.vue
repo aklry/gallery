@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import useSpaceHooks from './hooks'
 import { formatTime, formatSize } from '@/utils'
-import { SpaceLevelMap } from '@/constants'
+import { SpaceLevelMap, SpaceTypeMap } from '@/constants'
 import EditDialog from './components/edit-dialog.vue'
 import QueryForm from './components/query-form.vue'
 const {
@@ -48,6 +48,11 @@ const {
                     <template v-if="column.key === 'spaceLevel'">
                         <a-tag :color="SpaceLevelMap[record.spaceLevel as keyof typeof SpaceLevelMap].color">
                             {{ SpaceLevelMap[record.spaceLevel as keyof typeof SpaceLevelMap].text }}
+                        </a-tag>
+                    </template>
+                    <template v-if="column.key === 'spaceType'">
+                        <a-tag :color="SpaceTypeMap[record.spaceType as keyof typeof SpaceTypeMap].color">
+                            {{ SpaceTypeMap[record.spaceType as keyof typeof SpaceTypeMap].text }}
                         </a-tag>
                     </template>
                     <template v-if="column.key === 'case'">

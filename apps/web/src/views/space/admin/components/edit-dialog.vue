@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SpaceLevelEnum, SpaceLevelOptions } from '@/constants'
+import { SpaceLevelEnum, SpaceLevelOptions, SpaceTypeOptions } from '@/constants'
 import { reactive, watchEffect } from 'vue'
 import { EditDialogProps } from './type'
 import { formatSize } from '@/utils'
@@ -10,7 +10,8 @@ const form = reactive<API.UpdateSpaceDto>({
     spaceName: '',
     spaceLevel: SpaceLevelEnum.FREE,
     maxSize: 0,
-    maxCount: 0
+    maxCount: 0,
+    spaceType: 0
 })
 const props = defineProps<EditDialogProps>()
 
@@ -21,6 +22,7 @@ watchEffect(() => {
         form.spaceLevel = props.editRecord.spaceLevel
         form.maxSize = parseFloat(formatSize(props.editRecord.maxSize))
         form.maxCount = Number(props.editRecord.maxCount)
+        form.spaceType = props.editRecord.spaceType
     }
 })
 const handleOk = () => {
@@ -36,6 +38,17 @@ const handleOk = () => {
                 </a-form-item>
                 <a-form-item label="空间等级" name="spaceLevel">
                     <a-select v-model:value="form.spaceLevel" :options="SpaceLevelOptions" />
+                </a-form-item>
+                <a-form-item label="空间类型" name="spaceType">
+                    <a-radio-group v-model:value="form.spaceType">
+                        <a-radio-button
+                            :value="spaceType.value"
+                            v-for="spaceType in SpaceTypeOptions"
+                            :key="spaceType.value"
+                        >
+                            {{ spaceType.label }}
+                        </a-radio-button>
+                    </a-radio-group>
                 </a-form-item>
                 <a-form-item label="空间大小" name="maxSize">
                     <a-space>

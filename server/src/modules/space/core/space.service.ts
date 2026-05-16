@@ -30,6 +30,7 @@ export class SpaceService {
         space.id = updateSpaceDto.id
         space.spaceName = updateSpaceDto.spaceName
         space.spaceLevel = updateSpaceDto.spaceLevel
+        space.spaceType = updateSpaceDto.spaceType
         space.maxSize = updateSpaceDto.maxSize
         space.maxCount = updateSpaceDto.maxCount
         // 数据校验
@@ -79,7 +80,7 @@ export class SpaceService {
         this.validateSpace(space, true)
         space.userId = user.id
         // 权限校验
-        if (SpaceLevelEnum.FREE !== space.spaceLevel && user.role !== UserRole.ADMIN) {
+        if (SpaceLevelEnum.FREE !== space.spaceLevel && user.userRole !== UserRole.ADMIN) {
             throw new BusinessException('无权限创建指定级别的空间', BusinessStatus.NOT_AUTH_ERROR.code)
         }
         // 针对用户进行加锁
@@ -87,11 +88,15 @@ export class SpaceService {
             // 查询用户是否已创建过空间
             const existSpace = await prisma.space.findFirst({
                 where: {
-                    userId: user.id as string
+                    userId: user.id as string,
+                    spaceType: space.spaceType
                 }
             })
             if (existSpace) {
-                throw new BusinessException('每个用户只能创建一个空间', BusinessStatus.PARAMS_ERROR.code)
+                throw new BusinessException(
+                    '每个用户只能创建一个私人空间,一个团队空间',
+                    BusinessStatus.PARAMS_ERROR.code
+                )
             }
             // 创建空间
             const result = await prisma.space.create({
@@ -162,11 +167,19 @@ export class SpaceService {
 
     async deleteSpace(deleteSpaceDto: DeleteSpaceDto, req: Request) {
         const { id } = deleteSpaceDto
+        const res = await this.prismaService.space_user.findFirst({
+            where: {
+                spaceId: id
+            },
+            select: {
+                userId: true
+            }
+        })
         const user = req.session.user
         if (!id) {
             throw new BusinessException('空间ID不能为空', BusinessStatus.PARAMS_ERROR.code)
         }
-        if (user.role !== UserRole.ADMIN && id !== user.id) {
+        if (user.userRole !== UserRole.ADMIN && res.userId !== user.id) {
             throw new BusinessException('无权限删除空间', BusinessStatus.NOT_AUTH_ERROR.code)
         }
         const space = await this.getById(id)

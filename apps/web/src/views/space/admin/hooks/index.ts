@@ -43,6 +43,12 @@ const useSpaceAdminHooks = () => {
             width: 120
         },
         {
+            title: '空间类型',
+            key: 'spaceType',
+            dataIndex: 'spaceType',
+            width: 120
+        },
+        {
             title: '使用情况',
             key: 'case',
             width: 200
@@ -82,13 +88,16 @@ const useSpaceAdminHooks = () => {
             spaceName: record.spaceName,
             spaceLevel: record.spaceLevel,
             maxSize: record.maxSize,
-            maxCount: record.maxCount
+            maxCount: record.maxCount,
+            spaceType: record.spaceType
         } as API.UpdateSpaceDto
     }
     const handleDelete = (record: API.SpaceModelVo) => {
         Modal.confirm({
             title: '确定要删除吗？',
             content: '删除后将无法恢复',
+            okText: '确认',
+            cancelText: '取消',
             onOk: async () => {
                 try {
                     const res = await spaceControllerDeleteSpaceV1({ id: record.id })
