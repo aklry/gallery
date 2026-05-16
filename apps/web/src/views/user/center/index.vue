@@ -117,6 +117,7 @@
                                 </div>
 
                                 <a-button
+                                    v-if="userInfo.userRole !== 'admin'"
                                     shape="round"
                                     block
                                     :loading="signInLoading"
