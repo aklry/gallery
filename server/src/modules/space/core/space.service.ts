@@ -309,7 +309,7 @@ export class SpaceService {
             if (spaceLevel === null) {
                 throw new BusinessException('空间等级不能为空', BusinessStatus.PARAMS_ERROR.code)
             }
-            if (!space.spaceType) {
+            if (space.spaceType === null || space.spaceType === undefined) {
                 throw new BusinessException('空间类型不能为空', BusinessStatus.PARAMS_ERROR.code)
             }
         }
