@@ -1,17 +1,25 @@
-enum CacheType {
+export enum CacheType {
     Local,
     Session
 }
-class Cache {
+
+export class Cache {
     private storage: Storage
+
     constructor(type: CacheType) {
         this.storage = type === CacheType.Local ? localStorage : sessionStorage
     }
 
-    getCache(key: string) {
-        const value = this.storage.getItem(key)
-        if (value) {
-            return JSON.parse(value)
+    getCache<T = unknown>(key: string): T | undefined {
+        try {
+            const value = this.storage.getItem(key)
+            if (!value) {
+                return undefined
+            }
+            return JSON.parse(value) as T
+        } catch {
+            this.storage.removeItem(key)
+            return undefined
         }
     }
 
@@ -29,6 +37,7 @@ class Cache {
         this.storage.clear()
     }
 }
+
 const localCache = new Cache(CacheType.Local)
 const sessionCache = new Cache(CacheType.Session)
 

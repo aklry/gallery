@@ -1,3 +1,5 @@
+import { buildLoginRedirectPath } from '@/router/auth'
+import { AppRoutePath } from '@/router/paths'
 import AccessEnum from './accessEnum.ts'
 import checkAccess from './checkAccess.ts'
 
@@ -35,11 +37,11 @@ export const createPermissionGuard = ({ ensureLoginUserLoaded, getLoginUser }: P
         const loginUser = getLoginUser()
 
         if (!loginUser?.id || !loginUser.userRole || loginUser.userRole === AccessEnum.NOT_LOGIN) {
-            return `/user/login?redirect=${to.fullPath}`
+            return buildLoginRedirectPath(to.fullPath)
         }
 
         if (!checkAccess(loginUser as LoginUserLike, needAccess)) {
-            return '/noAuth'
+            return AppRoutePath.NoAuth
         }
 
         return true

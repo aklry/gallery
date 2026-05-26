@@ -8,6 +8,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
 import { downloadPicture as download } from '@/utils'
 import { pictureDetailCache } from '@/utils/picture-detail-cache'
+import { AppRoutePath } from '@/router/paths'
+import { buildLoginRedirectPath } from '@/router/auth'
 
 const SEO_SCRIPT_ID = 'picture-jsonld'
 
@@ -120,7 +122,7 @@ const usePictureDetail = (id: string) => {
                         return
                     }
                     setTimeout(() => {
-                        router.push('/')
+                        router.push(AppRoutePath.Home)
                     }, 1000)
                 } catch (error) {
                     message.error('删除图片失败')
@@ -134,16 +136,16 @@ const usePictureDetail = (id: string) => {
             return
         }
         if (spaceId) {
-            router.push(`/picture/add?id=${id}&spaceId=${spaceId}`)
+            router.push(`${AppRoutePath.PictureAdd}?id=${id}&spaceId=${spaceId}`)
         } else {
-            router.push(`/picture/add?id=${id}`)
+            router.push(`${AppRoutePath.PictureAdd}?id=${id}`)
         }
     }
     const downloadPicture = async (url?: string, filename?: string) => {
         if (!userStore.loginUser.id) {
             message.info('请先登录，登录后将自动为您下载')
             const targetPath = route.fullPath + (route.fullPath.includes('?') ? '&' : '?') + 'action=download'
-            router.push(`/user/login?redirect=${encodeURIComponent(targetPath)}`)
+            router.push(buildLoginRedirectPath(targetPath))
             return
         }
         if (picture.value?.id) {

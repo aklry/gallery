@@ -13,10 +13,21 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted } from 'vue'
+import { useUserStore } from '@/store/modules/user'
 import GlobalFooter from './components/global-footer/index.vue'
 import GlobalSider from './components/global-sider/index.vue'
-
 import { useMessageStream } from '@/hooks/useMessageStream'
+import { shouldWarmupLoginUser } from './login-warmup'
+
+const userStore = useUserStore()
+
+onMounted(() => {
+    if (shouldWarmupLoginUser(userStore.loginUser)) {
+        void userStore.fetchLoginUser()
+    }
+})
+
 useMessageStream()
 </script>
 

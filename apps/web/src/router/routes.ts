@@ -1,23 +1,22 @@
 import AccessEnum from '@/permission/accessEnum'
 import { type RouteRecordRaw } from 'vue-router'
+import { AppRoutePath } from './paths'
 
 export const routes: RouteRecordRaw[] = [
-    // 独立页面（无 BasicLayout）
     {
-        path: '/user/login',
+        path: AppRoutePath.Login,
         name: 'login',
         component: () => import('@/views/user/login/index.vue'),
         meta: { title: '登录' }
     },
     {
-        path: '/user/register',
+        path: AppRoutePath.Register,
         name: 'register',
         component: () => import('@/views/user/register/index.vue'),
         meta: { title: '注册' }
     },
-    // 带 BasicLayout 的页面
     {
-        path: '/',
+        path: AppRoutePath.Home,
         component: () => import('@/layouts/basic-layout/index.vue'),
         children: [
             {
@@ -39,24 +38,19 @@ export const routes: RouteRecordRaw[] = [
                 path: 'user/center',
                 name: 'user-center',
                 component: () => import('@/views/user/center/index.vue'),
-                meta: { title: '个人中心' },
-                beforeEnter: async (to, _from, next) => {
-                    const { useUserStore } = await import('@/store/modules/user')
-                    const userStore = useUserStore()
-                    await userStore.fetchLoginUser().catch(() => undefined)
-                    const loginUser = userStore.loginUser
-                    if (loginUser && loginUser.id) {
-                        next()
-                    } else {
-                        next(`/user/login?redirect=${to.fullPath}`)
-                    }
+                meta: {
+                    access: AccessEnum.USER,
+                    title: '个人中心'
                 }
             },
             {
                 path: 'user/message',
                 name: 'user-message',
                 component: () => import('@/views/user/message/index.vue'),
-                meta: { title: '消息中心' }
+                meta: {
+                    access: AccessEnum.USER,
+                    title: '消息中心'
+                }
             },
             {
                 path: 'no-auth',
@@ -68,13 +62,19 @@ export const routes: RouteRecordRaw[] = [
                 path: 'picture/add',
                 name: 'add-picture',
                 component: () => import('@/views/picture/add-picture/index.vue'),
-                meta: { title: '上传图片' }
+                meta: {
+                    access: AccessEnum.USER,
+                    title: '上传图片'
+                }
             },
             {
                 path: 'picture/add/batch',
                 name: 'add-picture-batch',
                 component: () => import('@/views/picture/picture-batch/index.vue'),
-                meta: { title: '批量上传图片' }
+                meta: {
+                    access: AccessEnum.USER,
+                    title: '批量上传图片'
+                }
             },
             {
                 path: 'picture/:id',
@@ -105,22 +105,18 @@ export const routes: RouteRecordRaw[] = [
                 path: 'space/add',
                 name: 'add-space',
                 component: () => import('@/views/space/add/index.vue'),
-                meta: { title: '创建空间' }
+                meta: {
+                    access: AccessEnum.USER,
+                    title: '创建空间'
+                }
             },
             {
                 path: 'space/user',
                 name: 'user-space',
                 component: () => import('@/views/space/user/index.vue'),
-                meta: { title: '我的空间' },
-                beforeEnter: async (to, _from, next) => {
-                    const { useUserStore } = await import('@/store/modules/user')
-                    const userStore = useUserStore()
-                    await userStore.fetchLoginUser().catch(() => undefined)
-                    if (userStore.loginUser?.id) {
-                        next()
-                    } else {
-                        next(`/user/login?redirect=${to.fullPath}`)
-                    }
+                meta: {
+                    access: AccessEnum.USER,
+                    title: '我的空间'
                 }
             },
             {

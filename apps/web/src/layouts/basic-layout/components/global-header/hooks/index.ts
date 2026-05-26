@@ -1,8 +1,10 @@
+import { ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
-import { storeToRefs } from 'pinia'
+import { AppRoutePath } from '@/router/paths'
 import { useMenus } from '../../../hooks'
-import { ref } from 'vue'
+
 const useGlobalHeaderHooks = () => {
     const { items } = useMenus()
     const router = useRouter()
@@ -11,12 +13,12 @@ const useGlobalHeaderHooks = () => {
     const current = ref<string[]>(['home'])
     const handleClickLogin = () => {
         router.push({
-            path: '/user/login'
+            path: AppRoutePath.Login
         })
     }
     const handleLogout = async () => {
         await userStore.userLogout()
-        router.push('/user/login')
+        router.push(AppRoutePath.Login)
     }
     const changeRoute = ({ key }: { key: string }) => {
         router.push({

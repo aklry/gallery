@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { messageControllerFindAllNewMessageV1 } from '@/api/message'
 import { useRoute } from 'vue-router'
@@ -18,6 +19,13 @@ import {
 import { useGlobalSider } from './hooks'
 import { useUserStore } from '@/store/modules/user'
 import { storeToRefs } from 'pinia'
+import { AppRoutePath } from '@/router/paths'
+
+type MenuItem = {
+    key: (typeof AppRoutePath)[keyof typeof AppRoutePath]
+    icon: Component
+    title: string
+}
 
 const { handleClick, current } = useGlobalSider()
 const userStore = useUserStore()
@@ -60,33 +68,33 @@ watch(
 
 const handleAvatarClick = () => {
     if (loginUser.value && loginUser.value.id) {
-        handleClick('/user/center')
+        handleClick(AppRoutePath.UserCenter)
     } else {
-        handleClick('/user/login')
+        handleClick(AppRoutePath.Login)
     }
 }
 
-const menuList = computed(() => {
+const menuList = computed<MenuItem[]>(() => {
     // 基础公共路由
-    const list = [{ key: '/', icon: HomeFilled, title: '公共图库' }]
+    const list: MenuItem[] = [{ key: AppRoutePath.Home, icon: HomeFilled, title: '公共图库' }]
 
     // 登录后可见路由
     if (loginUser.value && loginUser.value.id) {
         list.push(
-            { key: '/picture/add', icon: PlusCircleOutlined, title: '创建图片' },
-            { key: '/space/add', icon: FolderAddOutlined, title: '创建空间' },
-            { key: '/space/user', icon: FileOutlined, title: '我的空间' },
-            { key: '/user/message', icon: MessageOutlined, title: '我的消息' },
-            { key: '/user/center', icon: UserOutlined, title: '个人中心' }
+            { key: AppRoutePath.PictureAdd, icon: PlusCircleOutlined, title: '创建图片' },
+            { key: AppRoutePath.SpaceAdd, icon: FolderAddOutlined, title: '创建空间' },
+            { key: AppRoutePath.SpaceUser, icon: FileOutlined, title: '我的空间' },
+            { key: AppRoutePath.UserMessage, icon: MessageOutlined, title: '我的消息' },
+            { key: AppRoutePath.UserCenter, icon: UserOutlined, title: '个人中心' }
         )
     }
 
     // 管理员可见路由
     if (loginUser.value && loginUser.value.userRole === 'admin') {
         list.push(
-            { key: '/user/admin', icon: TeamOutlined, title: '用户管理' },
-            { key: '/picture/admin', icon: PictureOutlined, title: '图片管理' },
-            { key: '/space/admin', icon: FolderOpenOutlined, title: '空间管理' }
+            { key: AppRoutePath.UserAdmin, icon: TeamOutlined, title: '用户管理' },
+            { key: AppRoutePath.PictureAdmin, icon: PictureOutlined, title: '图片管理' },
+            { key: AppRoutePath.SpaceAdmin, icon: FolderOpenOutlined, title: '空间管理' }
         )
     }
     return list
@@ -151,7 +159,7 @@ const menuList = computed(() => {
             <a-tooltip v-for="item in menuList" :key="item.key" :title="item.title" placement="right">
                 <div class="nav-item" :class="{ active: current.includes(item.key) }" @click="handleClick(item.key)">
                     <a-badge
-                        v-if="item.key === '/user/message'"
+                        v-if="item.key === AppRoutePath.UserMessage"
                         :count="unreadCount"
                         :numberStyle="{
                             fontSize: '10px',

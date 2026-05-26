@@ -1,9 +1,10 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { AppRoutePath } from '@/router/paths'
 
 export const useGlobalSider = () => {
     const router = useRouter()
-    const current = ref<string[]>(['/'])
+    const current = ref<string[]>([AppRoutePath.Home])
 
     const handleClick = (key: string) => {
         router.push({ path: key })
@@ -11,8 +12,8 @@ export const useGlobalSider = () => {
 
     router.afterEach((to, _from) => {
         const path = to.path
-        if (path.startsWith('/space/') && path !== '/space/admin') {
-            current.value = ['/space/user']
+        if (path.startsWith(AppRoutePath.SpaceRoot) && path !== AppRoutePath.SpaceAdmin) {
+            current.value = [AppRoutePath.SpaceUser]
         } else {
             current.value = [path]
         }

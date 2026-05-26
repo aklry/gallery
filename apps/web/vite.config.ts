@@ -11,6 +11,11 @@ const isPackage = (id: string, pkg: string) => id.includes(`/node_modules/${pkg}
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
     return {
+        test: {
+            environment: 'jsdom',
+            globals: true,
+            include: ['src/**/*.test.ts']
+        },
         plugins: [
             vue(),
             Components({

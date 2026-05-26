@@ -15,12 +15,12 @@ class RYRequest {
                 return config
             },
             error => {
-                return error
+                return Promise.reject(error)
             }
         )
         this.instance.interceptors.response.use(
             res => res,
-            error => error
+            error => Promise.reject(error)
         )
         // 针对特定的ryRequest实例添加拦截器
         this.instance.interceptors.request.use(
