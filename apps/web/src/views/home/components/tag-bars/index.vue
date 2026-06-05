@@ -52,7 +52,7 @@
 
 <script setup lang="ts">
 import { TagCategory } from '@/store/modules/picture/type'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 const props = defineProps<{
     tag_category: TagCategory
@@ -62,7 +62,21 @@ const emit = defineEmits(['changeTags'])
 const maxVisibleTags = 12
 const isExpanded = ref(false)
 
-let selectedTags = ref<boolean[]>(props.tag_category.tagList.map(() => false))
+const selectedTags = ref<boolean[]>([])
+
+watch(
+    () => props.tag_category.tagList,
+    newList => {
+        if (newList) {
+            if (selectedTags.value.length !== newList.length) {
+                selectedTags.value = newList.map(() => false)
+            }
+        } else {
+            selectedTags.value = []
+        }
+    },
+    { immediate: true }
+)
 
 const displayTags = computed(() => {
     if (isExpanded.value) return props.tag_category.tagList
