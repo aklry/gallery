@@ -1,4 +1,4 @@
-﻿import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick, type Ref } from 'vue'
+import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
     pictureControllerGetPictureByPageVoV1,
@@ -6,6 +6,7 @@ import {
     pictureControllerRecommendPicturesV1
 } from '@/api/picture'
 import { message } from 'ant-design-vue'
+import ryRequest from '@/services'
 
 const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref<HTMLDivElement | null>) => {
     const router = useRouter()
@@ -33,11 +34,14 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
             if (current) {
                 searchParams.current = current
             }
-            const res = await pictureControllerRecommendPicturesV1({
-                current: searchParams.current,
-                pageSize: searchParams.pageSize,
-                scene: 'home'
-            })
+            const res = await pictureControllerRecommendPicturesV1(
+                {
+                    current: searchParams.current,
+                    pageSize: searchParams.pageSize,
+                    scene: 'home'
+                },
+                { cancelGroup: 'homeFeed' }
+            )
             if (res.data.list.length === 0) {
                 noMore.value = true
             } else if (dataList.value.length === 0 || current === '1') {
@@ -48,6 +52,9 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
             total.value = res.data.total
             noMore.value = dataList.value.length >= res.data.total
         } catch (error) {
+            if (ryRequest.isCancel(error)) {
+                return
+            }
             message.error('获取图片失败')
         } finally {
             loading.value = false
@@ -63,14 +70,22 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     const fetchDataByClassify = async (category?: string, tags?: string[]) => {
         loading.value = true
         try {
-            const res = await pictureControllerGetPictureByPageVoV1({
-                ...searchParams,
-                category,
-                tags
-            })
+            const res = await pictureControllerGetPictureByPageVoV1(
+                {
+                    ...searchParams,
+                    category,
+                    tags
+                },
+                { cancelGroup: 'homeFeed' }
+            )
             dataList.value = res.data.list
             total.value = res.data.total
             noMore.value = dataList.value.length >= res.data.total
+        } catch (error) {
+            if (ryRequest.isCancel(error)) {
+                return
+            }
+            message.error('获取图片失败')
         } finally {
             loading.value = false
         }
@@ -108,10 +123,15 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     const queryPictureBySearchText = async (queryPictureDto: Partial<API.QueryPictureDto>) => {
         loading.value = true
         try {
-            const res = await pictureControllerQueryPictureV1(queryPictureDto)
+            const res = await pictureControllerQueryPictureV1(queryPictureDto, { cancelGroup: 'homeFeed' })
             dataList.value = res.data.list
             total.value = res.data.total
             noMore.value = dataList.value.length >= res.data.total
+        } catch (error) {
+            if (ryRequest.isCancel(error)) {
+                return
+            }
+            message.error('获取图片失败')
         } finally {
             loading.value = false
         }

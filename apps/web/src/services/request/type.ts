@@ -10,4 +10,7 @@ export interface RYInterceptor<T = AxiosResponse> {
 
 export interface RYRequestConfig<T = AxiosResponse> extends AxiosRequestConfig {
     interceptors?: RYInterceptor<T>
+    cancelDuplicate?: boolean
+    cancelOnRouteChange?: boolean
+    cancelGroup?: string
 }
