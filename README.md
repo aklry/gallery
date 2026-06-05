@@ -1,8 +1,8 @@
-# 画云间
+# 映刻图库
 
 ## 项目介绍
 
-画云间是一个云上的画廊，用户可以上传自己的图片供其他用户浏览以及下载，也可以创建私人空间存储自己上传的图片，并可以对图片进行管理。
+映刻图库是一个云上的画廊，用户可以上传自己的图片供其他用户浏览以及下载，也可以创建私人空间存储自己上传的图片，并可以对图片进行管理。
 
 ## 技术栈
 
@@ -12,8 +12,25 @@
 
 ## 项目结构
 
-- client: 前端项目
+- apps: 前端项目
+    - web: web端
+    - mp: 小程序端
 - server: 后端项目
+    - src
+        - core: 核心模块
+            - prisma: 数据库连接
+            - redis: redis连接
+            - response: 通用响应对象
+            - config: 通用配置
+        - infrastructure: 基础服务
+            - email
+            - ai
+            - oss
+            - sse
+        - modules: 业务模块
+        - shared: 共享模块
+    - config.yaml: 阿里云OSS配置
+    - prisma: 数据库配置
 - package.json: 项目依赖
 - .gitignore: 忽略文件
 - .prettierrc: 代码格式化配置
@@ -22,9 +39,6 @@
 - .editorconfig: 编辑器配置
 - .husky: 提交规范配置
 - .stylelintrc.json: 样式规范配置
-- openapi.config.js: 接口生成配置
-- oss.yaml: 阿里云OSS配置
-- prisma: 数据库配置
 
 ## 项目启动
 
