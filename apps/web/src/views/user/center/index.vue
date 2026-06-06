@@ -1,23 +1,23 @@
 <template>
-    <div class="relative h-full min-h-0 overflow-y-auto bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="relative h-full min-h-0 overflow-hidden bg-slate-50 px-4 py-4 sm:px-6 lg:px-8">
         <div class="pointer-events-none absolute inset-0 overflow-hidden">
-            <div class="absolute -left-16 top-10 h-64 w-64 rounded-full bg-sky-200/50 blur-3xl"></div>
-            <div class="absolute right-0 top-0 h-72 w-72 rounded-full bg-emerald-200/40 blur-3xl"></div>
-            <div class="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-cyan-100/60 blur-3xl"></div>
+            <div class="absolute -left-16 top-10 h-48 w-48 rounded-full bg-sky-200/40 blur-3xl"></div>
+            <div class="absolute right-0 top-0 h-56 w-56 rounded-full bg-emerald-200/30 blur-3xl"></div>
+            <div class="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-cyan-100/45 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-[1600px]">
-            <div class="flex flex-col gap-6 xl:grid xl:grid-cols-[360px,minmax(0,1fr)] xl:items-start">
-                <aside class="sticky top-6 flex flex-col gap-6">
+            <div class="flex flex-col gap-4 xl:grid xl:grid-cols-[320px,minmax(0,1fr)] xl:items-start">
+                <aside class="flex flex-col gap-4 xl:sticky xl:top-4">
                     <section
-                        class="overflow-hidden rounded-[32px] border border-white/70 bg-white/90 shadow-[0_24px_80px_-36px_rgba(14,116,144,0.35)] backdrop-blur-xl"
+                        class="overflow-hidden rounded-[28px] border border-white/70 bg-white/90 shadow-[0_20px_60px_-36px_rgba(14,116,144,0.3)] backdrop-blur-xl"
                     >
-                        <div class="relative overflow-hidden px-6 py-6 sm:px-7">
+                        <div class="relative overflow-hidden px-5 py-5 sm:px-6">
                             <div
                                 class="absolute inset-0 bg-gradient-to-br from-sky-600 via-cyan-500 to-emerald-400"
                             ></div>
-                            <div class="absolute -right-10 top-0 h-56 w-56 rounded-full bg-white/20 blur-3xl"></div>
-                            <div class="absolute left-1/3 top-10 h-32 w-32 rounded-full bg-white/15 blur-2xl"></div>
+                            <div class="absolute -right-10 top-0 h-44 w-44 rounded-full bg-white/20 blur-3xl"></div>
+                            <div class="absolute left-1/3 top-10 h-24 w-24 rounded-full bg-white/15 blur-2xl"></div>
 
                             <div class="relative">
                                 <div class="flex items-start justify-between gap-3">
@@ -34,7 +34,7 @@
                                     </span>
                                 </div>
 
-                                <div class="mt-6 flex flex-col items-start gap-4">
+                                <div class="mt-5 flex flex-col items-start gap-3">
                                     <div
                                         class="rounded-[28px] border border-white/30 bg-white/15 p-2 shadow-2xl backdrop-blur-md"
                                     >
@@ -73,7 +73,7 @@
                                     </div>
                                 </div>
 
-                                <div class="mt-5 flex flex-wrap items-center gap-3 text-sm text-white/80">
+                                <div class="mt-4 flex flex-wrap items-center gap-2.5 text-sm text-white/80">
                                     <span
                                         class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5"
                                     >
@@ -97,22 +97,24 @@
                                     </span>
                                 </div>
 
-                                <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                                <div class="mt-5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
                                     <a-button
                                         shape="round"
                                         class="!h-11 !rounded-full !border-white/30 !bg-white/15 !px-5 !text-white shadow-lg backdrop-blur-md hover:!border-white/50 hover:!bg-white/25"
                                         @click="handleEdit"
                                     >
-                                        <template #icon><SettingOutlined /></template>
-                                        编辑资料
+                                        <span class="!inline-flex items-center justify-center gap-1.5">
+                                            <SettingOutlined /><span>编辑资料</span>
+                                        </span>
                                     </a-button>
                                     <a-button
                                         shape="round"
                                         class="!h-11 !rounded-full !border-white/30 !bg-slate-950/20 !px-5 !text-white shadow-lg backdrop-blur-md hover:!border-white/50 hover:!bg-slate-950/35"
                                         @click="handleGoUpload"
                                     >
-                                        <template #icon><UploadOutlined /></template>
-                                        上传作品
+                                        <span class="!inline-flex items-center justify-center gap-1.5">
+                                            <UploadOutlined /><span>上传作品</span>
+                                        </span>
                                     </a-button>
                                 </div>
 
@@ -165,19 +167,19 @@
                 </aside>
 
                 <section
-                    class="rounded-[32px] border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.35)] backdrop-blur sm:p-8"
+                    class="min-h-[760px] rounded-[28px] border border-slate-200/80 bg-white/95 p-5 shadow-[0_20px_64px_-48px_rgba(15,23,42,0.3)] backdrop-blur sm:p-6 xl:min-h-[760px]"
                 >
                     <div
-                        class="flex flex-col gap-5 border-b border-slate-100 pb-6 lg:flex-row lg:items-end lg:justify-between"
+                        class="flex flex-col gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-end lg:justify-between"
                     >
                         <div>
                             <div class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">
                                 Curated Library
                             </div>
-                            <h2 class="mt-3 text-2xl font-semibold tracking-tight text-slate-900">
+                            <h2 class="mt-2 text-[1.65rem] font-semibold tracking-tight text-slate-900">
                                 {{ currentTabTitle }}
                             </h2>
-                            <p class="mt-2 max-w-2xl text-sm leading-7 text-slate-500">
+                            <p class="mt-1.5 max-w-2xl text-sm leading-6 text-slate-500">
                                 {{ currentTabDescription }}
                             </p>
                         </div>
@@ -230,17 +232,17 @@
                         </div>
                     </div>
 
-                    <div class="mt-6">
+                    <div class="mt-5 flex min-h-[640px] flex-col xl:min-h-[640px]">
                         <div
                             v-if="currentTabState.loading"
-                            class="flex min-h-[420px] flex-1 items-center justify-center"
+                            class="flex min-h-[640px] flex-1 items-center justify-center"
                         >
                             <a-spin size="large" />
                         </div>
 
                         <div
                             v-else-if="currentTabState.list.length === 0"
-                            class="flex min-h-[420px] flex-1 flex-col items-center justify-center rounded-[28px] border border-dashed border-slate-200 bg-slate-50/70 px-6 py-12 text-center"
+                            class="flex min-h-[640px] flex-1 flex-col items-center justify-center rounded-[24px] border border-dashed border-slate-200 bg-slate-50/70 px-6 py-10 text-center"
                         >
                             <a-empty
                                 :description="activeTab === 'likes' ? '你还没有点赞过作品' : '你还没有收藏过作品'"
@@ -264,22 +266,24 @@
                             </div>
                         </div>
 
-                        <div v-else class="flex flex-col">
-                            <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                        <div v-else class="flex flex-1 flex-col">
+                            <div class="grid min-h-[548px] gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
                                 <article
                                     v-for="item in currentTabState.list"
                                     :key="item.id"
-                                    class="group flex flex-col cursor-pointer overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-28px_rgba(15,23,42,0.35)]"
+                                    class="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_-24px_rgba(15,23,42,0.28)] sm:rounded-[22px]"
                                     @click="handleViewPicture(item.id)"
                                 >
-                                    <div class="relative aspect-[16/10] overflow-hidden rounded-t-[28px] bg-slate-100">
+                                    <div
+                                        class="relative aspect-[16/9] overflow-hidden rounded-t-[24px] bg-slate-100 sm:aspect-[4/3]"
+                                    >
                                         <img
                                             :src="item.thumbnailUrl || item.url"
                                             :alt="item.filename"
-                                            class="h-full w-full rounded-t-[28px] object-cover transition duration-500 group-hover:scale-105"
+                                            class="h-full w-full rounded-t-[24px] object-cover transition duration-500 group-hover:scale-105"
                                         />
                                         <div
-                                            class="absolute inset-0 rounded-t-[28px] bg-gradient-to-t from-slate-900/70 via-slate-900/10 to-transparent"
+                                            class="absolute inset-0 rounded-t-[24px] bg-gradient-to-t from-slate-900/70 via-slate-900/10 to-transparent"
                                         ></div>
 
                                         <div class="absolute inset-x-3 top-3 flex items-start justify-end gap-3">
@@ -292,14 +296,14 @@
                                         </div>
                                     </div>
 
-                                    <div class="flex flex-1 flex-col p-4">
+                                    <div class="flex flex-1 flex-col p-3 sm:p-3.5">
                                         <div class="flex items-start justify-between gap-3">
-                                            <h3 class="text-[15px] font-semibold leading-6 text-slate-900">
+                                            <h3 class="text-[15px] font-semibold leading-6 text-slate-900 sm:text-base">
                                                 {{ item.filename || '未命名作品' }}
                                             </h3>
                                         </div>
                                         <p
-                                            class="mt-1.5 min-h-[40px] overflow-hidden text-sm leading-5 text-slate-500 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]"
+                                            class="mt-1.5 min-h-[40px] overflow-hidden text-sm leading-5 text-slate-500 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] sm:text-[15px]"
                                         >
                                             {{ item.introduction || '这张作品暂时还没有填写描述。' }}
                                         </p>
@@ -320,7 +324,9 @@
                                             </span>
                                         </div>
 
-                                        <div class="mt-4 grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50 p-2.5">
+                                        <div
+                                            class="mt-3 grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50 p-2.5 sm:mt-4"
+                                        >
                                             <div class="rounded-2xl bg-white px-2 py-2 text-center shadow-sm">
                                                 <div class="text-xs text-slate-400">浏览</div>
                                                 <div class="mt-1 text-sm font-semibold text-slate-900">
@@ -341,14 +347,14 @@
                                             </div>
                                         </div>
 
-                                        <div class="mt-4 flex gap-2.5">
+                                        <div class="mt-3 flex gap-2 sm:mt-3.5">
                                             <a-button
                                                 shape="round"
                                                 class="!h-10 !flex-1 !rounded-full !border-slate-200 !px-3 !text-slate-700 hover:!border-slate-300 hover:!text-slate-900"
                                                 @click.stop="handleViewPicture(item.id)"
                                             >
                                                 <span class="!inline-flex items-center justify-center gap-1.5">
-                                                    <EyeOutlined /><span>立即上传</span>
+                                                    <EyeOutlined /><span>查看详情</span>
                                                 </span>
                                             </a-button>
                                             <a-button
@@ -368,7 +374,7 @@
                                 </article>
                             </div>
 
-                            <div class="mt-8 flex justify-center pb-4 pt-5">
+                            <div class="mt-5 flex justify-center pb-2 pt-3">
                                 <a-pagination
                                     :current="Number(currentTabState.current)"
                                     :page-size="Number(currentTabState.pageSize)"
