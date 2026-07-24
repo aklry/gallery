@@ -1,8 +1,6 @@
 import { Injectable, NestMiddleware } from '@nestjs/common'
 import type { NextFunction, Request, Response } from 'express'
-import * as md5Module from 'md5'
-
-const md5 = md5Module as unknown as (message: string) => string
+import md5 = require('md5')
 import { BusinessException } from '@shared/custom-exception'
 import { BusinessStatus } from '@core/config'
 @Injectable()
