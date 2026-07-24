@@ -19,7 +19,7 @@ export class PictureCollection {
     /**
      * 收藏状态
      */
-    @ApiProperty({ description: '收藏状态', required: true })
+    @ApiProperty({ description: '收藏状态', required: true, enum: UserActionStatus })
     status: UserActionStatus
     /**
      * 创建时间

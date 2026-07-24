@@ -8,7 +8,7 @@ import { BusinessStatus } from '@core/config'
 import { UserRole } from './enum/user'
 import * as bcrypt from 'bcrypt'
 import { LoginVoModel, UserVoModel } from './vo'
-import { Request } from 'express'
+import type { Request } from 'express'
 import { DeleteRequest } from '@shared/common/delete.dto'
 import {
     CreateUserDto,

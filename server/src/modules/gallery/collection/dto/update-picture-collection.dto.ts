@@ -5,7 +5,7 @@ import { IsEnum, IsNotEmpty, IsString } from 'class-validator'
 export class UpdatePictureCollectionDto {
     @IsEnum(UserActionStatus)
     @IsNotEmpty()
-    @ApiProperty({ description: '收藏状态', required: true })
+    @ApiProperty({ description: '收藏状态', required: true, enum: UserActionStatus })
     status: UserActionStatus
     @IsNotEmpty()
     @IsString()

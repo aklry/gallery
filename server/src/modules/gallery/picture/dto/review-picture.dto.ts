@@ -11,7 +11,7 @@ export class ReviewPictureDto {
     @IsNumber()
     @IsNotEmpty()
     @IsEnum(ReviewStatus)
-    @ApiProperty({ description: '审核状态', required: true })
+    @ApiProperty({ description: '审核状态', required: true, enum: ReviewStatus })
     reviewStatus: ReviewStatus
     @IsString()
     @IsOptional()

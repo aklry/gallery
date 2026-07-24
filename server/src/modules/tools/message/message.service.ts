@@ -1,6 +1,6 @@
 import { Injectable, MessageEvent } from '@nestjs/common'
 import { MessageStatus } from '@prisma/client'
-import { Request } from 'express'
+import type { Request } from 'express'
 import { map } from 'rxjs'
 import { BusinessStatus } from '@core/config'
 import { PrismaService } from '@core/prisma/prisma.service'

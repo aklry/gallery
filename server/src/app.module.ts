@@ -4,8 +4,7 @@ import { AppController } from './app.controller'
 import { AppService } from './app.service'
 import { ResponseModule } from '@core/response/response.module'
 import { PrismaModule } from '@core/prisma/prisma.module'
-import type { RequestHandler } from 'express'
-import * as sessionModule from 'express-session'
+import session = require('express-session')
 import { RedisStore } from 'connect-redis'
 import { RedisModule } from '@core/redis/redis.module'
 import { SECRET_KEY } from '@core/config'
@@ -34,8 +33,6 @@ import { SpaceInviteModule } from '@space/invite/space-invite.module'
 import { PointsModule } from '@identity/points/points.module'
 import { loadYamlConfig } from '@core/config/yaml-config'
 import { envConfigSchema } from '@core/config/env-config'
-
-const session = sessionModule as unknown as (options?: sessionModule.SessionOptions) => RequestHandler
 
 @Module({
     imports: [

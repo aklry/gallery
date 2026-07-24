@@ -7,7 +7,7 @@ import { ApiOperation, ApiResponse } from '@nestjs/swagger'
 import { AiCreateTagVo } from './vo'
 import { ResponseService } from '@core/response/response.service'
 import { PointsService } from '@identity/points/points.service'
-import { Request } from 'express'
+import type { Request } from 'express'
 
 @Controller({
     path: 'tag',

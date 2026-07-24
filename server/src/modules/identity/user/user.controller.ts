@@ -40,7 +40,7 @@ import {
     EmailValidateVo
 } from './vo'
 import { ApiBody, ApiConsumes, ApiOperation, ApiResponse } from '@nestjs/swagger'
-import { Request } from 'express'
+import type { Request } from 'express'
 import { AuthGuard, RoleGuard } from '@identity/auth/auth.guard'
 import { User } from './entities/user.entity'
 import { Roles } from '@identity/role/role.decorator'

@@ -13,7 +13,7 @@ export class MessageVoModel {
     @ApiProperty({ description: '消息内容', required: true })
     content: string
 
-    @ApiProperty({ description: '消息状态', required: true })
+    @ApiProperty({ description: '消息状态', required: true, enum: MessageStatus })
     hasRead: MessageStatus
 
     @ApiProperty({ description: '所属用户', required: true })

@@ -22,6 +22,7 @@ module.exports = {
         '@typescript-eslint/no-namespace': 'off',
         '@typescript-eslint/no-unused-vars': 'off',
         '@typescript-eslint/no-unsafe-function-type': 'off',
-        'unused-imports/no-unused-imports': 'error'
+        'unused-imports/no-unused-imports': 'error',
+        '@typescript-eslint/no-require-imports': 'off'
     }
 }

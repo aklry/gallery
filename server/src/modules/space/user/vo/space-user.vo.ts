@@ -11,7 +11,7 @@ export class SpaceUserModelVo {
     userId: string
     @ApiProperty({ description: '空间id' })
     spaceId: string
-    @ApiProperty({ description: '空间角色' })
+    @ApiProperty({ description: '空间角色', enum: SpaceRole })
     spaceRole: SpaceRole
     @ApiProperty({ description: '创建时间' })
     createTime: Date
@@ -40,7 +40,7 @@ export class SpaceUserEntitiesModelVo {
     userId: string
     @ApiProperty({ description: '空间id' })
     spaceId: string
-    @ApiProperty({ description: '空间角色' })
+    @ApiProperty({ description: '空间角色', enum: SpaceRole })
     spaceRole: SpaceRole
     @ApiProperty({ description: '创建时间' })
     createTime: Date

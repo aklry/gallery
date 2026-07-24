@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import * as OSS from 'ali-oss'
+import OSS = require('ali-oss')
 import { isValidUrl } from '@shared/utils'
 import { extname } from 'node:path'
 import {
@@ -32,16 +32,13 @@ interface PaletteInfo {
     RGB: string
 }
 
-type OssConstructor = new (options: OSS.Options) => OSS
-
 @Injectable()
 export class OssService {
     private readonly ossClient: OSS
 
     constructor(private readonly configService: ConfigService) {
         const config = this.configService.get<OssConfig>('oss')
-        const OssClient = OSS as unknown as OssConstructor
-        this.ossClient = new OssClient({
+        this.ossClient = new OSS({
             region: config.region,
             accessKeyId: config.accessKeyId,
             accessKeySecret: config.accessKeySecret,
