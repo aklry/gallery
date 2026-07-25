@@ -157,7 +157,14 @@ const usePictureDetail = (id: string) => {
                 // 下载本身不应依赖统计接口成功
             }
         }
-        download(url, filename)
+        try {
+            const result = await download(url, filename)
+            if (result.native && result.saved) {
+                message.success('图片已保存')
+            }
+        } catch {
+            message.error('下载失败，请重试')
+        }
     }
     onMounted(async () => {
         await getPictureDetail()

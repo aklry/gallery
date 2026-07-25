@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-function-type */
 import dayjs from 'dayjs'
 import { saveAs } from 'file-saver'
+import { isDesktopRuntime, savePictureInDesktop } from '@/platform/desktop'
 
 export const formatTime = (time?: string) => {
     if (!time) return '未知'
@@ -14,9 +15,14 @@ export const formatSize = (size?: number) => {
     return (size / (1024 * 1024)).toFixed(2) + 'MB'
 }
 
-export const downloadPicture = (url?: string, filename?: string) => {
-    if (!url) return
+export const downloadPicture = async (url?: string, filename?: string) => {
+    if (!url) return { saved: false, native: false }
+    if (isDesktopRuntime()) {
+        const result = await savePictureInDesktop({ url, filename: filename || 'picture.jpg' })
+        return { ...result, native: true }
+    }
     saveAs(url, filename || 'picture.jpg')
+    return { saved: true, native: false }
 }
 /**
  * 将MB转为字节

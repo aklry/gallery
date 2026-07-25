@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import PictureUpload from '@/components/picture-upload/index.vue'
+import DesktopBatchUpload from './components/desktop-batch-upload.vue'
 import useAddPicture from './hooks'
+import { isDesktopRuntime } from '@/platform/desktop'
 import ImageCropper from '@/components/image-cropper/index.vue'
 import ImageExpand from '@/components/image-expand/index.vue'
 import ImageAiEdit from '@/components/image-ai-edit/index.vue'
@@ -91,6 +93,7 @@ const {
                                     :onUploadPictureSuccess="handleUploadSuccess"
                                 />
                             </div>
+                            <DesktopBatchUpload v-if="isDesktopRuntime()" :space-id="spaceId" />
                         </a-tab-pane>
                         <a-tab-pane key="2">
                             <template #tab>

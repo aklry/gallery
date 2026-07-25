@@ -10,6 +10,7 @@
     "packageManager": "pnpm@9.12.1",
     "scripts": {
         "dev:client": "pnpm -F @cloud-gallery/web dev",
+        "dev:desktop": "pnpm -F @cloud-gallery/desktop dev",
         "dev:server": "pnpm -C server start:dev",
         "dev:mp-all": "concurrently \"pnpm -F @cloud-gallery/mp dev:mp-weixin\" \"pnpm -C server start:dev\"",
         "dev:mp": "pnpm -F @cloud-gallery/mp dev:mp-weixin",
@@ -26,6 +27,8 @@
         "pull:db": "pnpm -C server pull:db",
         "clear": "rimraf --glob node_modules apps/*/node_modules server/node_modules",
         "build": "concurrently --kill-others-on-fail --success all \"pnpm -F @cloud-gallery/web build\" \"pnpm -C server build\"",
+        "build:desktop": "pnpm -F @cloud-gallery/desktop build",
+        "package:desktop:win": "pnpm -F @cloud-gallery/desktop package:win",
         "push:deploy": "node ./scripts/push-deploy.mjs",
         "deploy:upload": "node ./scripts/push-deploy.mjs --skip-push"
     },

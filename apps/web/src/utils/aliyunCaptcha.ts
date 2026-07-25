@@ -4,6 +4,10 @@ const ALIYUN_CAPTCHA_SDK_SRC = 'https://o.alicdn.com/captcha-frontend/aliyunCapt
 
 let sdkLoadPromise: Promise<boolean> | null = null
 
+export const resetAliyunCaptchaSdkLoader = () => {
+    sdkLoadPromise = null
+}
+
 declare global {
     interface Window {
         AliyunCaptchaConfig?: {

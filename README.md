@@ -66,6 +66,15 @@ pnpm dev:client
 pnpm dev:server
 ```
 
+## 桌面端
+
+Electron 客户端复用线上 Web 站点的登录与图库功能，并提供本地批量导入和原生图片保存。首次发布仅支持 Windows x64，运行时需要网络连接和线上 Web 服务。
+
+```bash
+pnpm dev:desktop
+pnpm package:desktop:win
+```
+
 ## 自动部署
 
 Git 本地没有 `post-push` 钩子，因此仓库内提供的是一个“推送成功后继续构建并上传”的包装命令。
