@@ -9,3 +9,7 @@ dist
 docs
 apps/desktop/out
 apps/desktop/release
+apps/website/.next
+apps/website/out
+*.tsbuildinfo
+.superpowers
