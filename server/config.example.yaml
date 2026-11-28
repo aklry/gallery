@@ -1,0 +1,19 @@
+oss:
+    region: oss-cn-hangzhou
+    accessKeyId: ""
+    accessKeySecret: ""
+    bucket: ""
+    secure: 1
+bailian:
+    apiKey: ""
+email:
+    host: ""
+    port: 465
+    user: ""
+    password: ""
+    useSSL: 1
+    from: ""
+captcha:
+    accessKeyId: ""
+    accessKeySecret: ""
+    sceneId: ""

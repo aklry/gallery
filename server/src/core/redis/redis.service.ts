@@ -6,7 +6,7 @@ export class RedisService implements OnModuleInit {
     constructor() {
         this.redisClient = createClient({
             socket: {
-                host: 'localhost',
+                host: process.env.REDIS_HOST || 'localhost',
                 port: 6379
             },
             database: 0,

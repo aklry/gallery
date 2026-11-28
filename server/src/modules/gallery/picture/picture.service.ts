@@ -40,7 +40,7 @@ import { RedisService } from '@core/redis/redis.service'
 import { TagService } from '@gallery/tag/tag.service'
 import { MessageService } from '@tools/message/message.service'
 import { MessageType } from '@tools/message/enum'
-import 'multer'
+import type {} from 'multer'
 
 const PICTURE_VIEW_DEDUP_TTL_SECONDS = 30 * 60
 const MAX_RECOMMEND_PAGE_SIZE = 20
