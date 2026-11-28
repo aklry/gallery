@@ -9,7 +9,11 @@ services:
     environment:
       GALLERY_DOMAIN: ${GALLERY_DOMAIN:?Set public DNS name}
       API_DOMAIN: ${API_DOMAIN:?Set API DNS name}
-      NGINX_ENVSUBST_FILTER: ^(GALLERY_DOMAIN|API_DOMAIN)$
+      TLS_CERT_FILE: ${TLS_CERT_FILE:-fullchain.pem}
+      TLS_KEY_FILE: ${TLS_KEY_FILE:-privkey.pem}
+      API_TLS_CERT_FILE: ${API_TLS_CERT_FILE:-fullchain.pem}
+      API_TLS_KEY_FILE: ${API_TLS_KEY_FILE:-privkey.pem}
+      NGINX_ENVSUBST_FILTER: ^(GALLERY_DOMAIN|API_DOMAIN|(API_)?TLS_(CERT|KEY)_FILE)$
     ports:
       - "80:80"
       - "443:443"

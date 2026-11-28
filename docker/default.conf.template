@@ -15,8 +15,8 @@ server {
 server {
     listen 443 ssl;
     server_name ${GALLERY_DOMAIN};
-    ssl_certificate /etc/nginx/tls/fullchain.pem;
-    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_certificate "/etc/nginx/tls/${TLS_CERT_FILE}";
+    ssl_certificate_key "/etc/nginx/tls/${TLS_KEY_FILE}";
     ssl_protocols TLSv1.2 TLSv1.3;
     root /usr/share/nginx/html;
     include /etc/nginx/snippets/gallery-api.conf;
@@ -29,8 +29,8 @@ server {
 server {
     listen 443 ssl;
     server_name ${API_DOMAIN};
-    ssl_certificate /etc/nginx/api-tls/fullchain.pem;
-    ssl_certificate_key /etc/nginx/api-tls/privkey.pem;
+    ssl_certificate "/etc/nginx/api-tls/${API_TLS_CERT_FILE}";
+    ssl_certificate_key "/etc/nginx/api-tls/${API_TLS_KEY_FILE}";
     ssl_protocols TLSv1.2 TLSv1.3;
     include /etc/nginx/snippets/gallery-api.conf;
 

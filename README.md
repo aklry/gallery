@@ -80,14 +80,18 @@ pnpm package:desktop:win
 这套 Compose 配置部署 Web 图库、NestJS API、MySQL 和 Redis。Nginx 对外开放 80 和 443 端口，HTTP 请求会跳转到同一域名的 HTTPS 地址。`/api/` 与前端共用域名，支持上传和 SSE 消息推送。
 
 1. 将图库域名和 API 域名都解析到服务器，放通 TCP 80 和 443。例如网页入口为 `https://gallery.example.com`，小程序等客户端可通过 `https://api.example.com/api/v1/` 访问接口。网页继续使用同域的 `/api/`。
-2. 为每个域名准备证书目录，各自放入完整证书链 `fullchain.pem` 和私钥 `privkey.pem`。若一张证书覆盖两个域名，两个目录变量可以填写相同路径。如果证书工具生成的是指向其他目录的软链接，请将实际文件复制到专用目录，并限制私钥的读取权限。
+2. 准备两个域名的 PEM 格式完整证书链和对应私钥。两个域名可以共用一个目录，并分别指定文件名。默认文件名为 `fullchain.pem` 和 `privkey.pem`。如果证书工具生成的是指向挂载目录以外的软链接，请将实际文件复制到挂载目录，并限制私钥的读取权限。
 3. 在项目根目录复制 `.env.docker.example` 为 `.env`。按下例填写域名和宿主机证书目录，再填写模板中的 MySQL 和 Redis 密码、微信小程序凭据及阿里云验证码参数。MySQL 应用密码会写入连接 URL，可用 `openssl rand -hex 32` 生成。
 
    ```dotenv
    GALLERY_DOMAIN=gallery.example.com
    API_DOMAIN=api.example.com
-   TLS_CERT_DIR=/etc/gallery/tls/web
-   API_TLS_CERT_DIR=/etc/gallery/tls/api
+   TLS_CERT_DIR=/etc/gallery/tls
+   API_TLS_CERT_DIR=/etc/gallery/tls
+   TLS_CERT_FILE=gallery_bundle.crt
+   TLS_KEY_FILE=gallery.key
+   API_TLS_CERT_FILE=api_bundle.crt
+   API_TLS_KEY_FILE=api.key
    ```
 
 4. 准备 `server/config.yaml`。已有配置可以直接使用，首次部署可复制 `server/config.example.yaml` 后填写 OSS、百炼、SMTP 和验证码凭据。验证码场景 ID 应与前端一致。确保容器中的 node 用户（UID 1000）可读取该文件。
