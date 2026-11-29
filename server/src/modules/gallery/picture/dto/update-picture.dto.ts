@@ -18,6 +18,7 @@ export class UpdatePictureDto {
     @IsNotEmpty({ message: '图片分类不能为空' })
     @ApiProperty({ description: '图片分类', required: true })
     category: string
+    @IsString({ each: true })
     @IsArray()
     @IsNotEmpty({ message: '图片标签不能为空' })
     @ApiProperty({ description: '图片标签', required: true })

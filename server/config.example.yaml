@@ -6,6 +6,7 @@ oss:
     secure: 1
 bailian:
     apiKey: ""
+    visionModel: qwen3-vl-plus
 email:
     host: ""
     port: 465

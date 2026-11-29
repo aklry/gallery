@@ -201,9 +201,8 @@ model picture_download {
 
 model tag {
   id          String        @id @default(cuid())
-  tagName     String        @unique(map: "uk_tagName") @db.VarChar(128) // 标签名称全局唯一
+  tagName     String        @unique(map: "uk_tagName") @db.VarChar(512) // 标签名称全局唯一
   userId      String        @db.VarChar(256) // 首次创建该标签的用户 ID
-  useCount    Int           @default(0) @db.Int // 标签被使用的次数（用于满足文档中的“热门标签云查询”需求）
   isSystem    Int           @default(0) @db.TinyInt // 是否为系统/AI生成的默认标签 (0: 用户自定义, 1: AI/系统预设)
   createTime  DateTime      @default(now()) @db.DateTime(0)
   updateTime  DateTime      @default(now()) @db.DateTime(0)
@@ -211,7 +210,6 @@ model tag {
   isDelete    Int           @default(0) @db.TinyInt
 
   @@index([tagName], map: "idx_tagName")
-  @@index([useCount], map: "idx_useCount") // 添加使用量索引，方便快速查询热门趋势
 }
 
 model picture_tag {

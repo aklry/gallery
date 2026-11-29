@@ -1,4 +1,4 @@
-import { ref, reactive, onMounted, useTemplateRef } from 'vue'
+import { ref, reactive, computed, watch, onMounted, useTemplateRef } from 'vue'
 import {
     pictureControllerUpdatePictureV1,
     pictureControllerEditPictureV1,
@@ -43,23 +43,12 @@ const useAddPicture = () => {
     const openCropperModal = ref(false)
     const openExpandModal = ref(false)
     const openAiEditModal = ref(false)
-    // 把后端 AI 生成的新标签合并进表单和全局 store
-    const mergeTags = (tags?: string[]) => {
-        if (!tags || tags.length === 0) return
-        pictureInfo.tags = [...tags] // 填入表单
-        // 动态推入 Store 的静态下拉配置里，避免由于配置不存在导致无法显示下拉高亮
-        const existingTags = new Set(tag_category.value.tagList.map((item: any) => item.value))
-        tags.forEach(tag => {
-            if (!existingTags.has(tag)) {
-                tag_category.value.tagList.push({ value: tag } as any)
-            }
-        })
-    }
-    const handleUploadSuccess = (result: API.UploadPictureVoModel | any) => {
+    const handleUploadSuccess = (result: API.UploadPictureVoModel & { tags?: string[] }) => {
+        if (pictureInfo.id && pictureInfo.id !== result.id) pictureInfo.tags = []
+        if (result.tags?.length) pictureInfo.tags = [...new Set([...pictureInfo.tags, ...result.tags])]
         picture.value = result
         pictureInfo.name = result.filename
         pictureInfo.id = result.id
-        mergeTags(result.tags)
     }
     const loading = ref<boolean>(false)
     const uploadLoading = ref<boolean>(false)
@@ -85,7 +74,8 @@ const useAddPicture = () => {
                     pictureDetailCache.invalidate(targetId)
                 }
                 message.success(`${id ? '修改成功' : '创建成功'}`)
-                router.replace('/')
+                if (!tagSpaceId.value) pictureStore.tag_category_loaded = false
+                router.replace(tagSpaceId.value ? `/space/${tagSpaceId.value}` : '/')
             } else {
                 message.error(res.message)
             }
@@ -107,25 +97,9 @@ const useAddPicture = () => {
             const res = await pictureControllerUploadFileByUrlV1({ url: url.value, spaceId, id })
             if (res.code === 1) {
                 message.success('上传成功')
-                pictureInfo.name = res.data.filename
-                pictureInfo.id = res.data.id
+                handleUploadSuccess(res.data)
                 pictureInfo.url = res.data.url
                 pictureInfo.thumbnailUrl = res.data.thumbnailUrl
-                if ((res.data as any).tags) {
-                    mergeTags((res.data as any).tags)
-                }
-                picture.value = {
-                    id: res.data.id,
-                    url: res.data.url,
-                    filename: res.data.filename,
-                    picScale: res.data.picScale,
-                    width: res.data.width,
-                    height: res.data.height,
-                    fileSize: res.data.fileSize,
-                    format: res.data.format,
-                    thumbnailUrl: res.data.thumbnailUrl,
-                    color: res.data.color
-                }
             } else {
                 message.error(res.message)
             }
@@ -136,22 +110,8 @@ const useAddPicture = () => {
         }
     }
 
-    const handleCropSuccess = (cropPicture: API.UploadPictureVoModel | any) => {
-        pictureInfo.name = cropPicture.filename
-        pictureInfo.id = cropPicture.id
-        mergeTags(cropPicture.tags)
-        picture.value = {
-            id: cropPicture.id,
-            url: cropPicture.url,
-            filename: cropPicture.filename,
-            picScale: cropPicture.picScale,
-            width: cropPicture.width,
-            height: cropPicture.height,
-            fileSize: cropPicture.fileSize,
-            format: cropPicture.format,
-            thumbnailUrl: cropPicture.thumbnailUrl,
-            color: cropPicture.color
-        }
+    const handleCropSuccess = (cropPicture: API.UploadPictureVoModel) => {
+        handleUploadSuccess(cropPicture)
         openCropperModal.value = false
         imageExpand.value?.setApplyLoading(false)
     }
@@ -180,12 +140,12 @@ const useAddPicture = () => {
                         name: res.data.name,
                         introduction: res.data.introduction,
                         category: res.data.category,
-                        tags: res.data.tags,
-                        spaceId: res.data.spaceId
+                        tags: Array.isArray(res.data.tags) ? res.data.tags : []
                     })
                     picture.value = {
                         id: res.data.id,
                         url: res.data.url,
+                        spaceId: res.data.spaceId,
                         filename: res.data.name,
                         picScale: res.data.picScale,
                         width: res.data.picWidth,
@@ -202,9 +162,24 @@ const useAddPicture = () => {
         }
     })
 
+    const suggestions = ref<string[]>([])
+    const pendingTags = computed(() => suggestions.value.filter(tag => !pictureInfo.tags.includes(tag)))
+    const acceptTag = (tag: string) => {
+        if (!pictureInfo.tags.includes(tag)) pictureInfo.tags.push(tag)
+    }
+    const tagSpaceId = computed(() => picture.value?.spaceId || spaceId)
+    watch(
+        picture,
+        () => {
+            suggestions.value = []
+        },
+        { flush: 'sync' }
+    )
     const generateTagsLoading = ref(false)
     const handleGenerateTags = async () => {
-        const picUrl = picture.value?.url
+        if (generateTagsLoading.value) return
+        const target = picture.value
+        const picUrl = target?.url
         if (!picUrl) {
             message.warning('请先成功上传图片')
             return
@@ -213,16 +188,24 @@ const useAddPicture = () => {
         try {
             const res = await tagControllerAiCreateTagV1({
                 picUrl,
-                picId: picture.value?.id as string
+                picId: target.id
             })
-            if (res.code === 1 && Array.isArray(res.data) && res.data.length > 0) {
-                message.info('已扣除 5 积分')
-                mergeTags(res.data)
-                message.success('AI 标签提取成功！')
+            if (target !== picture.value) return
+            if (res.code === 1 && Array.isArray(res.data)) {
+                if (loginUser.value?.userRole !== UserRole.ADMIN) message.info('已扣除 5 积分')
+                suggestions.value = res.data
+                if (!pendingTags.value.length) message.info('没有新的候选标签')
+            } else if (res.code === 50004) {
+                suggestions.value = []
+                message.info(
+                    loginUser.value?.userRole === UserRole.ADMIN
+                        ? 'AI 未返回可用标签，本次未扣积分'
+                        : 'AI 未返回可用标签，5 积分已退回'
+                )
             } else if (res.code === 40002) {
                 message.warning('积分不足，请签到或明日再来')
             } else {
-                message.info('AI 未能识别出新标签')
+                message.error('AI 标签识别失败，请稍后重试')
             }
         } catch (e) {
             message.error('AI 标签提取失败')
@@ -256,6 +239,9 @@ const useAddPicture = () => {
         clearReferenceImage,
         handleGenerateTags,
         generateTagsLoading,
+        pendingTags,
+        acceptTag,
+        tagSpaceId,
         openAiEditModal,
         handleAiEditSuccess
     }

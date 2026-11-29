@@ -99,7 +99,7 @@ const handleMouseLeave = (e: MouseEvent) => {
             <p class="hero-subtitle">在这里找到高质量图片内容，激发你的下一次创作</p>
             <div class="input-search-wrapper">
                 <a-input-search
-                    v-model:value="searchParams.searchText"
+                    allow-clear
                     class="custom-search"
                     placeholder="例如：风景、人物、赛博朋克..."
                     size="large"
@@ -111,7 +111,7 @@ const handleMouseLeave = (e: MouseEvent) => {
 
         <div class="main-content">
             <tabs :tag_category="tag_category" @changeTabs="changeTabs" />
-            <tag-bars :tag_category="tag_category" @changeTags="changeTags" />
+            <tag-bars :tag_category="tag_category" :selected-tags="searchParams.tags ?? []" @changeTags="changeTags" />
 
             <template v-if="displayState === 'content'">
                 <Waterfall

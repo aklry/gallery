@@ -13,7 +13,8 @@ const yamlConfigSchema = Joi.object<YamlOssConfig>({
         secure: Joi.number().valid(0, 1).required()
     }).required(),
     bailian: Joi.object({
-        apiKey: Joi.string().trim().required()
+        apiKey: Joi.string().trim().required(),
+        visionModel: Joi.string().trim().default('qwen3-vl-plus')
     }).required(),
     email: Joi.object({
         host: Joi.string().trim().required(),

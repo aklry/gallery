@@ -13,23 +13,24 @@
             class="flex flex-wrap gap-3 flex-1 items-center overflow-hidden transition-all duration-300 ease-in-out relative"
         >
             <button
-                @click="resetTags()"
+                @click="emit('changeTags', [])"
                 class="group px-4 py-1.5 rounded-full text-[13px] transition-all duration-300 ease-out select-none cursor-pointer outline-none flex items-center"
                 :class="[
-                    !selectedTags.includes(true)
+                    !selectedTags.length
                         ? 'bg-blue-500 text-white shadow-md shadow-blue-500/20 font-medium'
                         : 'bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 border border-gray-100'
                 ]"
             >
-                <span>推荐</span>
+                <span>全部标签</span>
             </button>
             <button
                 v-for="tag in displayTags"
                 :key="tag.value"
-                @click="changeTags(tag.value, !isSelected(tag.value))"
+                @click="toggle(tag.value)"
+                :aria-pressed="selectedTags.includes(tag.value)"
                 class="group px-4 py-1.5 rounded-full text-[13px] transition-all duration-300 ease-out select-none cursor-pointer outline-none flex items-center"
                 :class="[
-                    isSelected(tag.value)
+                    selectedTags.includes(tag.value)
                         ? 'bg-blue-500 text-white shadow-md shadow-blue-500/20 font-medium'
                         : 'bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 border border-gray-100'
                 ]"
@@ -37,7 +38,13 @@
                 <span>{{ tag.value }}</span>
             </button>
 
-            <!-- 展开/收起按钮 -->
+            <picture-tag-select
+                v-if="isExpanded"
+                class="min-w-48"
+                :value="selectedTags"
+                placeholder="查找更多标签"
+                @update:value="tags => emit('changeTags', tags ?? [])"
+            />
             <button
                 v-if="showExpandBtn"
                 @click="isExpanded = !isExpanded"
@@ -51,66 +58,27 @@
 </template>
 
 <script setup lang="ts">
+import PictureTagSelect from '@/components/picture-tag-select/index.vue'
 import { TagCategory } from '@/store/modules/picture/type'
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 
 const props = defineProps<{
     tag_category: TagCategory
+    selectedTags: string[]
 }>()
-const emit = defineEmits(['changeTags'])
+const emit = defineEmits<{ changeTags: [tags: string[]] }>()
 
 const maxVisibleTags = 12
 const isExpanded = ref(false)
 
-const selectedTags = ref<boolean[]>([])
-
-watch(
-    () => props.tag_category.tagList,
-    newList => {
-        if (newList) {
-            if (selectedTags.value.length !== newList.length) {
-                selectedTags.value = newList.map(() => false)
-            }
-        } else {
-            selectedTags.value = []
-        }
-    },
-    { immediate: true }
-)
-
 const displayTags = computed(() => {
-    if (isExpanded.value) return props.tag_category.tagList
-
-    // Collapsed state
-    const visibleTags = props.tag_category.tagList.slice(0, maxVisibleTags)
-
-    // Check if selected tag is outside visible range
-    const selectedIndex = selectedTags.value.findIndex(Boolean)
-    if (selectedIndex >= maxVisibleTags) {
-        return [...visibleTags, props.tag_category.tagList[selectedIndex]]
-    }
-
-    return visibleTags
+    const popular = props.tag_category.tagList.map(tag => tag.value)
+    const visible = isExpanded.value ? popular : popular.slice(0, maxVisibleTags)
+    return [...new Set([...visible, ...props.selectedTags])].map(value => ({ value }))
 })
-
 const showExpandBtn = computed(() => props.tag_category.tagList.length > maxVisibleTags)
-
-const isSelected = (tagValue: string) => {
-    const idx = props.tag_category.tagList.findIndex(t => t.value === tagValue)
-    return idx !== -1 ? selectedTags.value[idx] : false
-}
-
-const changeTags = (tagValue: string, _checked: boolean) => {
-    const index = props.tag_category.tagList.findIndex(t => t.value === tagValue)
-    if (index !== -1) {
-        selectedTags.value = selectedTags.value.map((_, i) => (i === index ? _checked : false))
-    }
-    emit('changeTags', tagValue, _checked)
-}
-
-const resetTags = () => {
-    if (!selectedTags.value.includes(true)) return
-    selectedTags.value = selectedTags.value.map(() => false)
-    emit('changeTags', '', false)
+const toggle = (tag: string) => {
+    const current = props.selectedTags
+    emit('changeTags', current.includes(tag) ? current.filter(word => word !== tag) : [...current, tag])
 }
 </script>

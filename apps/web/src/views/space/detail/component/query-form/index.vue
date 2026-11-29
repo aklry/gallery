@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PictureTagSelect from '@/components/picture-tag-select/index.vue'
 import { ColorPicker } from 'vue3-colorpicker'
 import 'vue3-colorpicker/style.css'
 import { useQueryFormHooks } from './hooks'
@@ -49,11 +50,10 @@ const {
                             />
                         </a-form-item>
                         <a-form-item label="标签" name="tags">
-                            <a-select
+                            <picture-tag-select
                                 v-model:value="searchParams.tags"
-                                mode="multiple"
-                                :options="tag_category?.tagList"
-                                placeholder="请选择图片标签"
+                                :space-id="props.spaceId"
+                                placeholder="选择标签，同时匹配全部所选标签"
                             />
                         </a-form-item>
                         <a-form-item label="名称" name="name">

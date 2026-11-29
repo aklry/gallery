@@ -13,6 +13,7 @@ export interface YamlOssConfig {
 
 export interface BailianConfig {
     apiKey: string
+    visionModel: string
 }
 
 export interface OssConfig {
