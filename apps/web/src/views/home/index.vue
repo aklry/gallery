@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DownloadOutlined, EyeOutlined, LikeOutlined, LoadingOutlined, StarOutlined } from '@ant-design/icons-vue'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { LazyImg, Waterfall } from 'vue-waterfall-plugin-next'
 import 'vue-waterfall-plugin-next/dist/style.css'
 import usePictureStore from '@/store/modules/picture'
@@ -14,7 +14,16 @@ const pictureStore = usePictureStore()
 const { tag_category, tag_category_loaded } = storeToRefs(pictureStore)
 const containerRef = ref<HTMLDivElement | null>(null)
 const sentinelRef = ref<HTMLDivElement | null>(null)
-const startupMaskVisible = ref(true)
+const waterfallRef = ref<InstanceType<typeof Waterfall> | null>(null)
+const waterfallReady = ref(false)
+const waterfallItemWidth = computed(() => {
+    const width = waterfallRef.value?.colWidth
+    return width && width > 0 ? `${width}px` : undefined
+})
+const thumbnailLoadOptions = {
+    error: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    log: false
+}
 const {
     dataList,
     changeTabs,
@@ -36,22 +45,25 @@ const displayState = computed(() =>
     })
 )
 
-const runStartupTasks = async () => {
-    const startupTasks = [initializeHomeFeed()]
+watch(displayState, state => {
+    if (state !== 'content') waterfallReady.value = false
+})
 
-    if (!tag_category_loaded.value) {
-        startupTasks.push(pictureStore.getTagCategory())
-    }
+const getPlaceholderColor = (color?: string) => {
+    const hex = color?.trim().match(/^(?:#|0x)?([\da-f]{6})$/i)?.[1]
+    return hex ? `#${hex}` : undefined
+}
 
-    try {
-        await Promise.allSettled(startupTasks)
-    } finally {
-        startupMaskVisible.value = false
-    }
+const getPlaceholderRatio = (width: number, height: number) => {
+    const ratio = height / width
+    return width > 0 && height > 0 && Number.isFinite(ratio) && ratio > 0 ? ratio : 1
 }
 
 onMounted(() => {
-    void runStartupTasks()
+    void initializeHomeFeed()
+    if (!tag_category_loaded.value) {
+        void pictureStore.getTagCategory()
+    }
 })
 
 const handleMouseMove = (e: MouseEvent) => {
@@ -84,16 +96,6 @@ const handleMouseLeave = (e: MouseEvent) => {
 
 <template>
     <div class="home h-full overflow-scroll" ref="containerRef">
-        <div v-if="startupMaskVisible" class="home-startup-mask">
-            <div class="home-startup-mask__halo home-startup-mask__halo--left"></div>
-            <div class="home-startup-mask__halo home-startup-mask__halo--right"></div>
-            <div class="home-startup-mask__card">
-                <div class="home-startup-mask__spinner"></div>
-                <p class="home-startup-mask__title">正在准备首页内容</p>
-                <p class="home-startup-mask__subtitle">精选图片和标签分类加载完成后会立即展示</p>
-            </div>
-        </div>
-
         <div class="search-hero">
             <h1 class="hero-title"><span class="gradient-text">探索</span>与发现海量灵感</h1>
             <p class="hero-subtitle">在这里找到高质量图片内容，激发你的下一次创作</p>
@@ -113,13 +115,22 @@ const handleMouseLeave = (e: MouseEvent) => {
             <tabs :tag_category="tag_category" @changeTabs="changeTabs" />
             <tag-bars :tag_category="tag_category" @changeTags="changeTags" />
 
-            <template v-if="displayState === 'content'">
+            <div v-if="displayState !== 'empty'" class="home-feed" :aria-busy="!waterfallReady">
+                <div v-if="!waterfallReady" class="home-feed__skeleton" aria-hidden="true">
+                    <div v-for="card in 4" :key="card" class="home-feed__placeholder"></div>
+                </div>
                 <Waterfall
+                    v-if="displayState === 'content'"
+                    ref="waterfallRef"
+                    :class="{ 'home-feed__waterfall--pending': !waterfallReady }"
+                    :style="{ '--home-waterfall-item-width': waterfallItemWidth }"
                     :list="dataList"
                     :width="300"
-                    :loadProps="{
-                        loading: '/loading.gif'
-                    }"
+                    :animation-cancel="true"
+                    :delay="32"
+                    :pos-duration="0"
+                    :load-props="thumbnailLoadOptions"
+                    @after-render="waterfallReady = true"
                 >
                     <template #default="{ item }: { item: API.ShowPictureModelVo }">
                         <div
@@ -128,8 +139,15 @@ const handleMouseLeave = (e: MouseEvent) => {
                             @mousemove="handleMouseMove"
                             @mouseleave="handleMouseLeave"
                         >
-                            <div class="picture-card__cover">
-                                <LazyImg :url="item.thumbnailUrl" />
+                            <div
+                                class="picture-card__cover"
+                                :class="{ 'picture-card__cover--has-thumbnail': item.thumbnailUrl }"
+                                :style="{ '--picture-placeholder-color': getPlaceholderColor(item.color) }"
+                            >
+                                <LazyImg
+                                    :url="item.thumbnailUrl"
+                                    :ratio="getPlaceholderRatio(item.width, item.height)"
+                                />
                                 <div class="picture-card__overlay">
                                     <div class="overlay-bottom">
                                         <div class="main-info">
@@ -159,7 +177,9 @@ const handleMouseLeave = (e: MouseEvent) => {
                         </div>
                     </template>
                 </Waterfall>
+            </div>
 
+            <template v-if="displayState === 'content'">
                 <div ref="sentinelRef" class="load-more-sentinel">
                     <div v-if="loading" class="load-more-indicator">
                         <LoadingOutlined class="load-more-icon" />
@@ -171,7 +191,7 @@ const handleMouseLeave = (e: MouseEvent) => {
                 </div>
             </template>
 
-            <template v-else>
+            <template v-else-if="displayState === 'empty'">
                 <a-empty description="暂无数据" class="mt-20" />
             </template>
         </div>

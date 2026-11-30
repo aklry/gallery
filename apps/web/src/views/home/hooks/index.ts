@@ -20,37 +20,45 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         sortField: 'createTime',
         sortOrder: 'desc'
     })
-    const loading = ref(false)
+    const loading = ref(true)
     const noMore = ref(false)
     let isLoadingMore = false
     let observer: IntersectionObserver | null = null
     let lastSentinelEl: HTMLDivElement | null = null
 
-    const fetchData = async (current?: string) => {
+    const fetchData = async (current = searchParams.current ?? '1') => {
         if (isLoadingMore) return
         isLoadingMore = true
         loading.value = true
         try {
-            if (current) {
-                searchParams.current = current
+            const replace = current === '1'
+            const seen = new Set(replace ? [] : dataList.value.map(picture => picture.id))
+            const newPictures: API.ShowPictureModelVo[] = []
+            const pageSize = searchParams.pageSize
+            let page = Number(current)
+
+            do {
+                const { data } = await pictureControllerRecommendPicturesV1(
+                    { current: String(page), pageSize, scene: 'home' },
+                    { cancelGroup: 'homeFeed' }
+                )
+
+                searchParams.current = String(page)
+                total.value = data.total
+                noMore.value = data.list.length === 0 || page * Number(pageSize) >= data.total
+                for (const picture of data.list) {
+                    if (seen.has(picture.id)) continue
+                    seen.add(picture.id)
+                    newPictures.push(picture)
+                }
+                page += 1
+            } while (newPictures.length === 0 && !noMore.value)
+
+            if (replace) {
+                dataList.value = newPictures
+            } else if (newPictures.length > 0) {
+                dataList.value = dataList.value.concat(newPictures)
             }
-            const res = await pictureControllerRecommendPicturesV1(
-                {
-                    current: searchParams.current,
-                    pageSize: searchParams.pageSize,
-                    scene: 'home'
-                },
-                { cancelGroup: 'homeFeed' }
-            )
-            if (res.data.list.length === 0) {
-                noMore.value = true
-            } else if (dataList.value.length === 0 || current === '1') {
-                dataList.value = res.data.list
-            } else {
-                dataList.value = dataList.value.concat(res.data.list)
-            }
-            total.value = res.data.total
-            noMore.value = dataList.value.length >= res.data.total
         } catch (error) {
             if (ryRequest.isCancel(error)) {
                 return
