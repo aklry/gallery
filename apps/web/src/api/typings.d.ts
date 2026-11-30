@@ -308,6 +308,7 @@ declare namespace API {
     }
 
     type EditPictureByBatchDto = {
+        tagMode?: 'append' | 'replace'
         /** 图片id列表 */
         idList: string[]
         /** 空间id */

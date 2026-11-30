@@ -92,7 +92,7 @@ export class AppModule implements NestModule {
                     cookie: {
                         maxAge: 30 * 86400 * 1000, // 1个月
                         httpOnly: true,
-                        secure: false
+                        secure: process.env.SESSION_COOKIE_SECURE === 'true'
                     },
                     genid: () => `user:${Date.now()}`
                 })

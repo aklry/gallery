@@ -12,5 +12,6 @@ export const BusinessStatus = {
     POINTS_NOT_ENOUGH: { code: 40002, message: '积分不足' },
     OPERATION_ERROR: { code: 50001, message: '操作失败' },
     IMAGE_TYPE_ERROR: { code: 50002, message: '图片格式错误' },
+    AI_TAGS_EMPTY: { code: 50004, message: 'AI 未返回可用标签' },
     API_SIGN_VALIDATE_ERROR: { code: 50003, message: '接口签名验证失败' }
 }

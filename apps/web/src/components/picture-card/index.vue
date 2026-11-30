@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EditOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons-vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { PictureCardEmits, PictureCardProps } from './types'
 
 const props = withDefaults(defineProps<PictureCardProps>(), {
@@ -9,6 +9,7 @@ const props = withDefaults(defineProps<PictureCardProps>(), {
 })
 const emit = defineEmits<PictureCardEmits>()
 const showActionBar = computed(() => props.showEditAction || props.showDeleteAction)
+const expandedTagPictureId = ref<string>()
 
 const handlePreviewPicture = (id: string, e?: MouseEvent) => {
     e?.stopPropagation()
@@ -68,9 +69,31 @@ const handleEditPicture = (id: string, e: MouseEvent) => {
                             <div class="pic-card__title">{{ picture.filename }}</div>
                             <div class="pic-card__tags">
                                 <span class="pic-tag pic-tag--category">{{ picture.category || '默认' }}</span>
-                                <span class="pic-tag" v-for="tag in picture.tags.slice(0, 2)" :key="tag">{{
-                                    tag
-                                }}</span>
+                                <span
+                                    v-for="tag in expandedTagPictureId === picture.id
+                                        ? picture.tags
+                                        : picture.tags.slice(0, 2)"
+                                    :key="tag"
+                                    class="pic-tag"
+                                    >{{ tag }}</span
+                                >
+                                <button
+                                    v-if="picture.tags.length > 2"
+                                    type="button"
+                                    class="pic-tag pic-tag--toggle"
+                                    :aria-expanded="expandedTagPictureId === picture.id"
+                                    :aria-label="
+                                        expandedTagPictureId === picture.id
+                                            ? '收起标签'
+                                            : '展开剩余 ' + (picture.tags.length - 2) + ' 个标签'
+                                    "
+                                    @click.stop="
+                                        expandedTagPictureId =
+                                            expandedTagPictureId === picture.id ? undefined : picture.id
+                                    "
+                                >
+                                    {{ expandedTagPictureId === picture.id ? '收起' : '+' + (picture.tags.length - 2) }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -183,6 +206,11 @@ const handleEditPicture = (id: string, e: MouseEvent) => {
     &--category {
         background: #e6f7e6;
         color: #389e0d;
+    }
+
+    &--toggle {
+        color: #4338ca;
+        background: #eef2ff;
     }
 }
 </style>

@@ -216,6 +216,7 @@ const {
 
         <!-- Modals and Drawers -->
         <edit-batch-modal
+            :space-id="spaceId"
             v-model:visible="editBatchModalVisible"
             :pictureList="privatePictureList"
             :on-ok="handleEditBatchPicture"

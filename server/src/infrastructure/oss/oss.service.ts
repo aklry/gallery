@@ -139,6 +139,20 @@ export class OssService {
         }
     }
 
+    async getTaggingImage(url: string): Promise<string> {
+        const source = new URL(url)
+        const key = this.getOssPathFromUrl(url)
+        const bucketHost = new URL(this.ossClient.generateObjectUrl(key)).hostname
+        const galleryHosts = [OSS_IMAGE_DOMAIN, OSS_PREVIOUS_IMAGE_DOMAIN, bucketHost]
+        if (!galleryHosts.includes(source.hostname) || !key.startsWith(OSS_PICTURE_PATH + '/')) {
+            return url
+        }
+        const preview = await this.ossClient.get(key, {
+            process: 'image/auto-orient,1/resize,m_lfit,w_1280,h_1280,limit_1/format,jpg'
+        })
+        return 'data:image/jpeg;base64,' + preview.content.toString('base64')
+    }
+
     getOssClient(): OSS {
         return this.ossClient
     }

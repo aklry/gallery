@@ -1,0 +1,105 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_APP_ALIYUN_CAPTCHA_SCENE_ID: ${VITE_APP_ALIYUN_CAPTCHA_SCENE_ID:?Set captcha scene ID}
+        VITE_APP_ALIYUN_CAPTCHA_PREFIX: ${VITE_APP_ALIYUN_CAPTCHA_PREFIX:?Set captcha prefix}
+    environment:
+      GALLERY_DOMAIN: ${GALLERY_DOMAIN:?Set public DNS name}
+      API_DOMAIN: ${API_DOMAIN:?Set API DNS name}
+      TLS_CERT_FILE: ${TLS_CERT_FILE:-fullchain.pem}
+      TLS_KEY_FILE: ${TLS_KEY_FILE:-privkey.pem}
+      API_TLS_CERT_FILE: ${API_TLS_CERT_FILE:-fullchain.pem}
+      API_TLS_KEY_FILE: ${API_TLS_KEY_FILE:-privkey.pem}
+      NGINX_ENVSUBST_FILTER: ^(GALLERY_DOMAIN|API_DOMAIN|(API_)?TLS_(CERT|KEY)_FILE)$
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ${TLS_CERT_DIR:?Set certificate directory}
+        target: /etc/nginx/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${API_TLS_CERT_DIR:?Set API certificate directory}
+        target: /etc/nginx/api-tls
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      ENV: production
+      PORT: 3000
+      CORS: https://${GALLERY_DOMAIN:?Set public DNS name}
+      TRUST_PROXY_HOPS: 1
+      SESSION_COOKIE_SECURE: "true"
+      DATABASE_URL: mysql://gallery:${MYSQL_PASSWORD:?Set MySQL application password}@mysql:3306/gallery
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set Redis password}
+      WECHAT_MINI_APP_ID: ${WECHAT_MINI_APP_ID:?Set WeChat app ID}
+      WECHAT_MINI_APP_SECRET: ${WECHAT_MINI_APP_SECRET:?Set WeChat app secret}
+    volumes:
+      - type: bind
+        source: ./server/config.yaml
+        target: /app/server/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('node:net').connect(3000,'127.0.0.1',()=>s.end());s.on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: gallery
+      MYSQL_USER: gallery
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MySQL application password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MySQL root password}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h127.0.0.1 -ugallery gallery -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set Redis password}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set Redis password}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PictureTagSelect from '@/components/picture-tag-select/index.vue'
 import PictureUpload from '@/components/picture-upload/index.vue'
 import DesktopBatchUpload from './components/desktop-batch-upload.vue'
 import useAddPicture from './hooks'
@@ -42,7 +43,10 @@ const {
     handleReferenceImageChange,
     clearReferenceImage,
     handleGenerateTags,
-    generateTagsLoading
+    generateTagsLoading,
+    pendingTags,
+    acceptTag,
+    tagSpaceId
 } = useAddPicture()
 </script>
 
@@ -364,10 +368,10 @@ const {
                             </a-form-item>
                             <a-form-item label="图片标签" name="tags">
                                 <div class="flex gap-2">
-                                    <a-select
+                                    <picture-tag-select
                                         v-model:value="pictureInfo.tags"
-                                        :options="tag_category?.tagList"
-                                        mode="tags"
+                                        :space-id="tagSpaceId"
+                                        editable
                                         placeholder="请输入或选择标签"
                                         allow-clear
                                         class="flex-1"
@@ -379,7 +383,18 @@ const {
                                         class="flex items-center justify-center gap-1.5 shadow-sm border-blue-200 text-blue-600 hover:text-blue-700 hover:border-blue-400"
                                     >
                                         <RobotOutlined v-if="!generateTagsLoading" />
-                                        <span>智能提取</span>
+                                        <span>AI 建议 · 5 积分</span>
+                                    </a-button>
+                                </div>
+                                <div v-if="pendingTags.length" class="mt-2 flex flex-wrap items-center gap-2">
+                                    <span class="text-sm text-gray-500">点击添加</span>
+                                    <a-button
+                                        v-for="tag in pendingTags"
+                                        :key="tag"
+                                        size="small"
+                                        @click="acceptTag(tag)"
+                                    >
+                                        + {{ tag }}
                                     </a-button>
                                 </div>
                             </a-form-item>

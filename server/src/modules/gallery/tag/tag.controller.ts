@@ -1,5 +1,5 @@
 import { Body, Controller, Post, Req, UseGuards, ValidationPipe } from '@nestjs/common'
-import { TagService } from './tag.service'
+import { PictureService } from '@gallery/picture/picture.service'
 import { version } from '@core/config'
 import { AiCreateTagDto } from './dto'
 import { AuthGuard } from '@identity/auth/auth.guard'
@@ -15,7 +15,7 @@ import type { Request } from 'express'
 })
 export class TagController {
     constructor(
-        private readonly tagService: TagService,
+        private readonly pictureService: PictureService,
         private readonly response: ResponseService,
         private readonly pointsService: PointsService
     ) {}
@@ -27,7 +27,7 @@ export class TagController {
     async aiCreateTag(@Body(new ValidationPipe()) aiCreateTagDto: AiCreateTagDto, @Req() req: Request) {
         const user = req.session.user
         const res = await this.pointsService.withPointsDeduction(user.id, 5, user.userRole, () =>
-            this.tagService.aiCreateTag(aiCreateTagDto, user)
+            this.pictureService.suggestPictureTags(aiCreateTagDto, user)
         )
         return this.response.success(res)
     }

@@ -1,10 +1,6 @@
 import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-    pictureControllerGetPictureByPageVoV1,
-    pictureControllerQueryPictureV1,
-    pictureControllerRecommendPicturesV1
-} from '@/api/picture'
+import { pictureControllerGetPictureByPageVoV1, pictureControllerRecommendPicturesV1 } from '@/api/picture'
 import { message } from 'ant-design-vue'
 import ryRequest from '@/services'
 
@@ -22,28 +18,34 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     })
     const loading = ref(true)
     const noMore = ref(false)
-    let isLoadingMore = false
+    let requestId = 0
     let observer: IntersectionObserver | null = null
     let lastSentinelEl: HTMLDivElement | null = null
 
-    const fetchData = async (current = searchParams.current ?? '1') => {
-        if (isLoadingMore) return
-        isLoadingMore = true
+    const fetchData = async (current = '1') => {
+        const id = ++requestId
         loading.value = true
+        const criteria = { ...searchParams, current }
+        const options = { cancelGroup: 'homeFeed' }
         try {
             const replace = current === '1'
             const seen = new Set(replace ? [] : dataList.value.map(picture => picture.id))
             const newPictures: API.ShowPictureModelVo[] = []
-            const pageSize = searchParams.pageSize
+            const filtered = criteria.category || criteria.tags?.length || criteria.searchText
+            const pageSize = criteria.pageSize
             let page = Number(current)
 
             do {
-                const { data } = await pictureControllerRecommendPicturesV1(
-                    { current: String(page), pageSize, scene: 'home' },
-                    { cancelGroup: 'homeFeed' }
-                )
+                const pageNumber = String(page)
+                const { data } = filtered
+                    ? await pictureControllerGetPictureByPageVoV1({ ...criteria, current: pageNumber }, options)
+                    : await pictureControllerRecommendPicturesV1(
+                          { current: pageNumber, pageSize, scene: 'home' },
+                          options
+                      )
+                if (id !== requestId) return
 
-                searchParams.current = String(page)
+                searchParams.current = pageNumber
                 total.value = data.total
                 noMore.value = data.list.length === 0 || page * Number(pageSize) >= data.total
                 for (const picture of data.list) {
@@ -60,43 +62,15 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
                 dataList.value = dataList.value.concat(newPictures)
             }
         } catch (error) {
-            if (ryRequest.isCancel(error)) {
-                return
-            }
-            message.error('获取图片失败')
+            if (id === requestId && !ryRequest.isCancel(error)) message.error('获取图片失败')
         } finally {
-            loading.value = false
-            isLoadingMore = false
+            if (id === requestId) loading.value = false
         }
     }
 
-    const initializeHomeFeed = async () => {
+    const initializeHomeFeed = () => {
         resetAndFetch()
-        await fetchData('1')
-    }
-
-    const fetchDataByClassify = async (category?: string, tags?: string[]) => {
-        loading.value = true
-        try {
-            const res = await pictureControllerGetPictureByPageVoV1(
-                {
-                    ...searchParams,
-                    category,
-                    tags
-                },
-                { cancelGroup: 'homeFeed' }
-            )
-            dataList.value = res.data.list
-            total.value = res.data.total
-            noMore.value = dataList.value.length >= res.data.total
-        } catch (error) {
-            if (ryRequest.isCancel(error)) {
-                return
-            }
-            message.error('获取图片失败')
-        } finally {
-            loading.value = false
-        }
+        return fetchData()
     }
 
     const resetAndFetch = () => {
@@ -107,53 +81,20 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     }
 
     const changeTabs = (key: string) => {
-        resetAndFetch()
-        if (key === 'all') {
-            searchParams.category = undefined
-        } else {
-            searchParams.category = key
-        }
+        searchParams.category = key === 'all' ? undefined : key
     }
 
-    const changeTags = (tag: string, checked: boolean) => {
-        resetAndFetch()
-        if (!checked) {
-            searchParams.tags = undefined
-        } else {
-            searchParams.tags = [tag]
-        }
+    const changeTags = (tags: string[]) => {
+        searchParams.tags = tags
     }
 
     const clickPicture = (id: string) => {
         void router.push(`/picture/${id}`)
     }
 
-    const queryPictureBySearchText = async (queryPictureDto: Partial<API.QueryPictureDto>) => {
-        loading.value = true
-        try {
-            const res = await pictureControllerQueryPictureV1(queryPictureDto, { cancelGroup: 'homeFeed' })
-            dataList.value = res.data.list
-            total.value = res.data.total
-            noMore.value = dataList.value.length >= res.data.total
-        } catch (error) {
-            if (ryRequest.isCancel(error)) {
-                return
-            }
-            message.error('获取图片失败')
-        } finally {
-            loading.value = false
-        }
-    }
-
     const handleSearchPicture = (value: string) => {
-        searchParams.searchText = value || undefined
-        hasUserScrolled.value = false
-        if (!value) {
-            resetAndFetch()
-            void fetchData('1')
-            return
-        }
-        queryPictureBySearchText({ searchText: value })
+        searchParams.searchText = value.trim() || undefined
+        void initializeHomeFeed()
     }
 
     const getBackToTopThreshold = () => {
@@ -174,7 +115,7 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     }
 
     const loadMore = () => {
-        if (isLoadingMore || noMore.value) return
+        if (loading.value || noMore.value) return
         const newPage = (parseInt(searchParams.current as string, 10) + 1).toString()
         fetchData(newPage)
     }
@@ -200,7 +141,7 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
 
         observer = new IntersectionObserver(
             entries => {
-                if (entries[0].isIntersecting && hasUserScrolled.value && !isLoadingMore && !noMore.value) {
+                if (entries[0].isIntersecting && hasUserScrolled.value && !loading.value && !noMore.value) {
                     loadMore()
                 }
             },
@@ -220,18 +161,8 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         updateScrollState()
     })
 
-    watch([() => searchParams.category, () => searchParams.tags], ([category, tags]) => {
-        if (category) {
-            fetchDataByClassify(category)
-            return
-        }
-        if (tags) {
-            fetchDataByClassify(undefined, tags)
-            return
-        }
-        if (category === undefined || tags === undefined) {
-            fetchData('1')
-        }
+    watch([() => searchParams.category, () => searchParams.tags], () => {
+        void initializeHomeFeed()
     })
 
     // 数据变化后重新挂载 observer（sentinel 可能因 v-if 重新渲染）

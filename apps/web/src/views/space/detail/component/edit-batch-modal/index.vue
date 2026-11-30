@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PictureTagSelect from '@/components/picture-tag-select/index.vue'
 import { useEditBatchModal } from './hooks'
 import { EditBatchProps } from './types'
 import { TagsOutlined, AppstoreOutlined, FileTextOutlined, EditOutlined } from '@ant-design/icons-vue'
@@ -8,7 +9,7 @@ const visible = defineModel('visible', {
     type: Boolean,
     default: false
 })
-const { editBatchParams, categoryList, tagList, idList, handleOk } = useEditBatchModal(props)
+const { editBatchParams, categoryList, idList, handleOk } = useEditBatchModal(props)
 </script>
 
 <template>
@@ -25,15 +26,21 @@ const { editBatchParams, categoryList, tagList, idList, handleOk } = useEditBatc
                         placeholder="请选择分类"
                     />
                 </a-form-item>
+                <a-form-item name="tagMode" label="标签操作">
+                    <a-radio-group v-model:value="editBatchParams.tagMode">
+                        <a-radio value="append">追加标签</a-radio>
+                        <a-radio value="replace">替换原有标签</a-radio>
+                    </a-radio-group>
+                </a-form-item>
                 <a-form-item name="tags">
                     <template #label>
                         <span class="form-label"><TagsOutlined /> 标签</span>
                     </template>
-                    <a-select
+                    <picture-tag-select
                         v-model:value="editBatchParams.tags"
-                        mode="multiple"
-                        :options="tagList"
-                        placeholder="请选择标签"
+                        :space-id="props.spaceId"
+                        editable
+                        placeholder="输入或选择标签"
                     />
                 </a-form-item>
                 <a-form-item name="idList">

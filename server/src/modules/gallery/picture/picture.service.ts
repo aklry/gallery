@@ -37,10 +37,11 @@ import { PermissionGuard } from '@identity/permission/permission.guard'
 import { PERMISSION_KEY } from '@identity/permission/permission.decorator'
 import { AiEditPictureDto, AiGeneratePictureDto } from '@infra/ai/dto'
 import { RedisService } from '@core/redis/redis.service'
-import { TagService } from '@gallery/tag/tag.service'
+import { matchAllTags, TagService } from '@gallery/tag/tag.service'
+import { AiCreateTagDto } from '@gallery/tag/dto'
 import { MessageService } from '@tools/message/message.service'
 import { MessageType } from '@tools/message/enum'
-import 'multer'
+import type {} from 'multer'
 
 const PICTURE_VIEW_DEDUP_TTL_SECONDS = 30 * 60
 const MAX_RECOMMEND_PAGE_SIZE = 20
@@ -403,11 +404,7 @@ export class PictureService {
         const topTags = this.getTopKeys(profile.tagWeights, 5)
         const profileOrConditions: Prisma.pictureWhereInput[] = [
             ...topCategories.map(category => ({ category })),
-            ...topTags.map(tag => ({
-                tags: {
-                    contains: `"${tag}"`
-                }
-            }))
+            ...matchAllTags(topTags)
         ]
 
         const [profilePictures, recentPictures, popularPictures] = await Promise.all([
@@ -609,9 +606,7 @@ export class PictureService {
                     key !== 'nullSpaceId'
                 ) {
                     if (key === 'tags' && Array.isArray(value)) {
-                        acc[key] = {
-                            contains: value.map(tag => `"${tag}"`).join(',')
-                        }
+                        acc.AND = matchAllTags(value)
                     } else {
                         acc[key] = value
                     }
@@ -734,6 +729,7 @@ export class PictureService {
                 OR: [{ name: { contains: searchText } }, { introduction: { contains: searchText } }]
             }),
             ...(startEditTime && endEditTime ? { editTime: { gt: startEditTime, lt: endEditTime } } : {}),
+            isDelete: 0,
             reviewStatus: filters.spaceId ? undefined : 1,
             ...(filters.spaceId ? { spaceId: filters.spaceId } : {}),
             ...(filters.nullSpaceId ? { spaceId: null } : {}),
@@ -748,9 +744,7 @@ export class PictureService {
                     key !== 'editTime'
                 ) {
                     if (key === 'tags' && Array.isArray(value)) {
-                        acc[key] = {
-                            contains: value.map(tag => `"${tag}"`).join(',')
-                        }
+                        acc.AND = matchAllTags(value)
                     } else {
                         acc[key] = value
                     }
@@ -1260,9 +1254,23 @@ export class PictureService {
         } as UploadPictureVoModel
     }
 
-    async getPictureTags() {
-        const pictureTags = await this.tagService.getPictureTags()
-        return pictureTags.map(tag => tag.tagName)
+    async suggestPictureTags({ picId, picUrl }: AiCreateTagDto, user: LoginVoModel) {
+        const picture = await this.getById(picId)
+        await this.checkPictureAuth(user, picture, SpaceUserPermissionConstant.PICTURE_EDIT)
+        if (picture.url !== picUrl) {
+            throw new BusinessException('图片已发生变化，请刷新后再识别', BusinessStatus.PARAMS_ERROR.code)
+        }
+        const image = await this.ossService.getTaggingImage(picture.url)
+        return this.tagService.aiCreateTag(image)
+    }
+
+    async getPictureTags(req: Request, spaceId?: string, search?: string) {
+        if (spaceId) {
+            const user = req.session?.user
+            if (!user?.id) throw new BusinessException('未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
+            await this.ensureSpacePermission(spaceId, user, SpaceUserPermissionConstant.PICTURE_VIEW)
+        }
+        return this.tagService.getPictureTags(spaceId, search)
     }
 
     validatePicture(file: Express.Multer.File) {
@@ -1300,41 +1308,47 @@ export class PictureService {
         const { id, ...rest } = updatePictureDto
         const oldPicture = await this.getById(id)
         this.validPicture(oldPicture)
-        const result = await this.prismaService.picture.update({
-            where: { id },
-            data: {
-                ...rest,
-                tags: JSON.stringify(rest.tags),
-                reviewStatus: 1,
-                reviewTime: new Date(),
-                reviewerId: user.id
-            }
+        await this.prismaService.$transaction(async tx => {
+            const tagData = await this.tagService.pictureTagData(tx, rest.tags, user.id)
+            await tx.picture.update({
+                where: { id },
+                data: {
+                    ...rest,
+                    ...tagData,
+                    reviewStatus: 1,
+                    reviewTime: new Date(),
+                    reviewerId: user.id
+                }
+            })
         })
-        if (!result) {
-            throw new BusinessException('图片更新失败', BusinessStatus.OPERATION_ERROR.code)
-        }
         return true
     }
 
     // 修改图片信息(用户使用)
     async edit(updatePictureDto: UpdatePictureDto, req: Request) {
-        const { id, ...rest } = updatePictureDto
+        const { id, url, name, category, introduction, tags } = updatePictureDto
         const user = req.session.user
         const oldPicture = await this.getById(id)
         this.validPicture(oldPicture)
         await this.checkPictureAuth(user, oldPicture, SpaceUserPermissionConstant.PICTURE_EDIT)
-        const result = await this.prismaService.picture.update({
-            where: { id },
-            data: {
-                ...rest,
-                tags: JSON.stringify(rest.tags),
-                reviewStatus: 0,
-                editTime: new Date()
-            }
-        })
-        if (!result) {
-            throw new BusinessException('图片更新失败', BusinessStatus.OPERATION_ERROR.code)
+        // Storage URLs are assigned by the upload endpoint when the image is replaced.
+        if (url !== undefined && url !== oldPicture.url) {
+            throw new BusinessException('请先上传替换图片，再保存图片信息', BusinessStatus.PARAMS_ERROR.code)
         }
+        await this.prismaService.$transaction(async tx => {
+            const tagData = await this.tagService.pictureTagData(tx, tags, user.id)
+            await tx.picture.update({
+                where: { id },
+                data: {
+                    name,
+                    category,
+                    introduction,
+                    ...tagData,
+                    reviewStatus: 0,
+                    editTime: new Date()
+                }
+            })
+        })
         return true
     }
 
@@ -1384,26 +1398,37 @@ export class PictureService {
         if (!user) {
             throw new BusinessException('用户未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
         }
-        await this.prismaService.picture.createMany({
-            data: picture.map(item => ({
-                url: item.url,
-                name: item.filename,
-                userId: user.id,
-                introduction: '',
-                category: '默认',
-                tags: '["默认"]',
-                picSize: BigInt(item.fileSize),
-                picWidth: Number(item.width),
-                picHeight: Number(item.height),
-                picScale: item.picScale,
-                picColor: item.color,
-                picFormat: item.format,
-                reviewStatus: 1,
-                reviewTime: new Date(),
-                reviewerId: user.id,
-                thumbnailUrl: item.thumbnailUrl,
-                spaceId
-            }))
+        if (!picture.length) return
+        await this.prismaService.$transaction(async tx => {
+            const defaultTag = await tx.tag.upsert({
+                where: { tagName: '默认' },
+                create: { tagName: '默认', userId: user.id },
+                update: {}
+            })
+            for (const item of picture) {
+                await tx.picture.create({
+                    data: {
+                        url: item.url,
+                        name: item.filename,
+                        userId: user.id,
+                        introduction: '',
+                        category: '默认',
+                        tags: JSON.stringify([defaultTag.tagName]),
+                        PictureTags: { create: { tagId: defaultTag.id } },
+                        picSize: BigInt(item.fileSize),
+                        picWidth: Number(item.width),
+                        picHeight: Number(item.height),
+                        picScale: item.picScale,
+                        picColor: item.color,
+                        picFormat: item.format,
+                        reviewStatus: 1,
+                        reviewTime: new Date(),
+                        reviewerId: user.id,
+                        thumbnailUrl: item.thumbnailUrl,
+                        spaceId
+                    }
+                })
+            }
         })
     }
 
@@ -1567,9 +1592,6 @@ export class PictureService {
 
         const normalizedSearchText = searchText?.trim()
         const normalizedCategory = category?.trim()
-        const normalizedTags = Array.isArray(tags)
-            ? Array.from(new Set(tags.map(tag => tag?.trim()).filter(Boolean)))
-            : []
         const andConditions: Prisma.pictureWhereInput[] = []
 
         if (normalizedSearchText) {
@@ -1580,19 +1602,12 @@ export class PictureService {
         if (normalizedCategory) {
             andConditions.push({ category: normalizedCategory })
         }
-        if (normalizedTags.length) {
-            andConditions.push(
-                ...normalizedTags.map(tag => ({
-                    tags: {
-                        contains: JSON.stringify(tag)
-                    }
-                }))
-            )
-        }
+        andConditions.push(...matchAllTags(tags ?? []))
 
         const where: Prisma.pictureWhereInput = {
             reviewStatus: ReviewStatus.PASS,
             spaceId: null,
+            isDelete: 0,
             ...(andConditions.length ? { AND: andConditions } : {})
         }
         const [data, total] = await Promise.all([
@@ -1659,26 +1674,31 @@ export class PictureService {
             throw new BusinessException('参数错误', BusinessStatus.PARAMS_ERROR.code)
         }
         await this.ensureSpacePermission(spaceId, user, SpaceUserPermissionConstant.PICTURE_EDIT)
-        return await this.prismaService.$transaction(async prisma => {
-            let count = 1
-            // Update pictures one by one to increment count
-            const result = await Promise.all(
-                idList.map(async id => {
-                    return await prisma.picture.update({
-                        where: {
-                            id,
-                            spaceId
-                        },
-                        data: {
-                            category: category ? category : undefined,
-                            tags: tags.length > 0 ? JSON.stringify(tags) : undefined,
-                            name: nameRule ? this.generateFileName(nameRule, count++) : undefined
-                        }
-                    })
+        const ids = [...new Set(idList)]
+        return this.prismaService.$transaction(async tx => {
+            const pictures = await tx.$queryRaw<{ id: string; tags: string }[]>`
+                SELECT id, tags FROM picture
+                WHERE spaceId = ${spaceId} AND isDelete = 0 AND id IN (${Prisma.join(ids)})
+                ORDER BY id FOR UPDATE
+            `
+            if (pictures.length !== ids.length) {
+                throw new BusinessException('包含不属于当前空间的图片', BusinessStatus.PARAMS_ERROR.code)
+            }
+            const previousTags = new Map(pictures.map(picture => [picture.id, picture.tags]))
+            for (const [index, id] of ids.entries()) {
+                const names =
+                    editPictureByBatchDto.tagMode === 'append'
+                        ? [...this.parsePictureTags(previousTags.get(id)), ...(tags ?? [])]
+                        : tags
+                const tagData = tags?.length ? await this.tagService.pictureTagData(tx, names, user.id) : {}
+                await tx.picture.update({
+                    where: { id, spaceId },
+                    data: {
+                        ...tagData,
+                        category: category || undefined,
+                        name: nameRule ? this.generateFileName(nameRule, index + 1) : undefined
+                    }
                 })
-            )
-            if (!result) {
-                throw new BusinessException('图片批量编辑失败', BusinessStatus.OPERATION_ERROR.code)
             }
             return true
         })

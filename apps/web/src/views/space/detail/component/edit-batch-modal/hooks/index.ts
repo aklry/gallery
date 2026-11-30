@@ -9,6 +9,7 @@ export const useEditBatchModal = (props: EditBatchProps) => {
         spaceId: '',
         nameRule: '',
         category: '',
+        tagMode: 'append',
         tags: []
     })
     const formRef = useTemplateRef<FormInstance>('form')
@@ -21,7 +22,6 @@ export const useEditBatchModal = (props: EditBatchProps) => {
         }))
     })
     const categoryList = computed(() => pictureStore.tag_category.categoryList)
-    const tagList = computed(() => pictureStore.tag_category.tagList)
 
     onMounted(() => {
         if (!pictureStore.tag_category_loaded) {
@@ -37,7 +37,6 @@ export const useEditBatchModal = (props: EditBatchProps) => {
     return {
         editBatchParams,
         categoryList,
-        tagList,
         idList,
         handleOk
     }

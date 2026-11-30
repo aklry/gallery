@@ -15,6 +15,7 @@ import { AiEditPictureResponse, AiEditPictureResult } from './type'
 @Injectable()
 export class AiService {
     private readonly apiKey: string
+    private readonly visionModel: string
     private readonly client: OpenAI
 
     private static readonly CREATE_OUT_PAINTING_TASK_URL =
@@ -32,6 +33,7 @@ export class AiService {
 
     constructor(private readonly configService: ConfigService) {
         this.apiKey = this.configService.get<string>('bailian.apiKey')
+        this.visionModel = this.configService.getOrThrow<string>('bailian.visionModel')
         this.client = new OpenAI({
             apiKey: this.apiKey,
             baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1'
@@ -133,7 +135,7 @@ export class AiService {
     private async generatePromptFromImage(imageUrl: string, userPrompt?: string): Promise<string> {
         try {
             const response = await this.client.chat.completions.create({
-                model: 'qwen3-vl-flash',
+                model: this.visionModel,
                 messages: [
                     {
                         role: 'system',
@@ -196,19 +198,20 @@ export class AiService {
     // ==========================================
     // AI 自动生成标签
     // ==========================================
-    async generateTags(imageUrl: string): Promise<string[]> {
+    async generateTags(imageUrl: string, vocabulary: string[] = []): Promise<string[]> {
         try {
             const response = await this.client.chat.completions.create({
-                model: 'qwen3-vl-flash', // 阿里云视觉多模态大模型
+                model: this.visionModel,
                 messages: [
                     {
                         role: 'system',
                         content:
-                            '你是一个专业的图像打标签助手。请根据提供的图片，提取出最核心、最相关的 3 个中文标签。只返回一个 JSON 数组格式的纯文本，例如 ["风景", "二次元", "天空"]，不要包含任何多余的回复文字或 Markdown 代码块标识。'
+                            '你是一个专业的图像打标签助手。根据可见的主体、场景或风格，最多提取 3 个具体的中文标签。优先复用词表中含义准确的词，缺少合适的词时可以提出新词。只返回一个 JSON 数组格式的纯文本，例如 ["风景", "二次元", "天空"]，不要包含任何多余的回复文字或 Markdown 代码块标识。'
                     },
                     {
                         role: 'user',
                         content: [
+                            { type: 'text', text: `可选词表：${JSON.stringify(vocabulary)}` },
                             {
                                 type: 'image_url',
                                 image_url: {

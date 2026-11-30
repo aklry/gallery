@@ -19,6 +19,7 @@ export class QueryPictureDto extends PageRequest {
     @IsOptional()
     @ApiProperty({ description: '图片分类', required: false })
     category?: string
+    @IsString({ each: true })
     @IsArray()
     @IsOptional()
     @ApiProperty({ description: '图片标签', required: false })
