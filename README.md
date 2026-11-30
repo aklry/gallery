@@ -111,39 +111,16 @@ docker compose ps
 docker compose exec -T web nginx -t && docker compose exec -T web nginx -s reload
 ```
 
-## 自动部署
+## 推送后在服务器构建 Docker 镜像
 
-Git 本地没有 `post-push` 钩子，因此仓库内提供的是一个“推送成功后继续构建并上传”的包装命令。
-
-当前部署脚本已经支持前端和后端同时打包、同时上传。
-
-- 复制 `.env.deploy.example` 为 `.env.deploy.local`
-- 填写服务器地址、账号以及前后端各自的远程目录
-- 执行部署命令
+1. 在服务器上克隆仓库，检出要部署的分支，并为它设置对应的上游分支。确保部署账号可以免交互拉取仓库，并能运行 Docker Compose。按上面的 Docker 部署说明准备服务器仓库根目录的 `.env`。
+2. 在本地复制 `.env.deploy.example` 为 `.env.deploy.local`。已有配置可沿用 SSH 地址和凭据，新增 `DEPLOY_REPO_DIR` 指向服务器上的仓库根目录，例如 `/srv/gallery`。
+3. 使用以下命令推送部署分支。示例使用 `origin master`，请按实际分支调整。
 
 ```bash
-pnpm push:deploy -- origin main
+pnpm push:deploy -- origin master
 ```
 
-如果代码已经推送完成，只想重新构建并上传，可以执行：
+推送成功后，脚本通过 SSH 在服务器仓库中执行 `git pull --ff-only`，打印拉取后的提交，再执行 `docker compose up -d --build` 构建镜像并更新运行中的服务。请确保推送目标与服务器分支的上游一致。普通 `git push` 仅推送代码。
 
-```bash
-pnpm deploy:upload
-```
-
-支持的关键配置项：
-
-- `DEPLOY_HOST`: 服务器地址，必填
-- `DEPLOY_USERNAME`: 登录账号，必填
-- `DEPLOY_PASSWORD`: 密码登录时填写
-- `DEPLOY_PRIVATE_KEY_PATH`: 私钥登录时填写
-- `DEPLOY_TARGETS`: 部署目标，默认可填 `client,server`
-- `DEPLOY_CLIENT_BUILD_COMMAND`: 前端构建命令，默认 `pnpm -C client build`
-- `DEPLOY_CLIENT_LOCAL_DIR`: 前端待上传目录，默认 `client/dist`
-- `DEPLOY_CLIENT_REMOTE_DIR`: 前端远程目录，必填
-- `DEPLOY_SERVER_BUILD_COMMAND`: 后端构建命令，默认 `pnpm -C server build`
-- `DEPLOY_SERVER_LOCAL_DIR`: 后端待上传目录，默认 `server/dist`
-- `DEPLOY_SERVER_REMOTE_DIR`: 后端远程目录，必填
-- `DEPLOY_CLIENT_CLEAN_REMOTE` / `DEPLOY_SERVER_CLEAN_REMOTE`: 是否先清空对应远程目录，默认 `false`
-
-如果你只想保留旧的单目录部署方式，脚本仍兼容：继续使用 `DEPLOY_BUILD_COMMAND`、`DEPLOY_LOCAL_DIR`、`DEPLOY_REMOTE_DIR` 即可。
+如果代码已经推送，可以再次执行 `pnpm push:deploy` 完成上线。只需构建镜像时，运行 `pnpm deploy:build` 或旧命令 `pnpm deploy:upload`。

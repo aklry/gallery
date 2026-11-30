@@ -2,58 +2,21 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import SftpClient from "ssh2-sftp-client";
+import ssh2 from "ssh2";
 
 const workspaceRoot = process.cwd();
 const envFiles = [".env.deploy", ".env.deploy.local"];
 const fallbackEnvFile = ".env.deploy.example";
 
 function printHelp() {
-    console.log(
-        [
-            "Usage:",
-            "  pnpm push:deploy -- [git push args]",
-            "  pnpm deploy:upload",
-            "",
-            "Options:",
-            "  --skip-push    Skip git push and only build + upload",
-            "  --help, -h     Show this help message",
-            "",
-            "Environment files:",
-            "  .env.deploy",
-            "  .env.deploy.local",
-            "",
-            "Required variables:",
-            "  DEPLOY_HOST",
-            "  DEPLOY_USERNAME",
-            "  DEPLOY_REMOTE_DIR (legacy single target)",
-            "",
-            "Authentication:",
-            "  DEPLOY_PASSWORD",
-            "  or DEPLOY_PRIVATE_KEY_PATH (+ optional DEPLOY_PASSPHRASE)",
-            "",
-            "Single target mode:",
-            "  DEPLOY_PORT=22",
-            '  DEPLOY_BUILD_COMMAND="pnpm -F @cloud-gallery/web build"',
-            '  DEPLOY_LOCAL_DIR="apps/web/dist"',
-            '  DEPLOY_REMOTE_DIR="/var/www/gallery"',
-            "  DEPLOY_CLEAN_REMOTE=false",
-            "",
-            "Parallel client/server mode:",
-            "  DEPLOY_TARGETS=client,server",
-            '  DEPLOY_CLIENT_BUILD_COMMAND="pnpm -F @cloud-gallery/web build"',
-            '  DEPLOY_CLIENT_LOCAL_DIR="apps/web/dist"',
-            '  DEPLOY_CLIENT_REMOTE_DIR="/var/www/gallery/client"',
-            "  DEPLOY_CLIENT_CLEAN_REMOTE=false",
-            '  DEPLOY_SERVER_BUILD_COMMAND="pnpm -C server build"',
-            '  DEPLOY_SERVER_LOCAL_DIR="server/dist"',
-            '  DEPLOY_SERVER_REMOTE_DIR="/var/www/gallery/server/dist"',
-            "  DEPLOY_SERVER_CLEAN_REMOTE=false",
-        ].join("\n"),
-    );
+    console.log([
+        "pnpm push:deploy [--] [git push args]",
+        "pnpm deploy:build    Pull and build again without pushing",
+        "Configure SSH credentials and DEPLOY_REPO_DIR in .env.deploy.local.",
+    ].join("\n"));
 }
 
 function parseArgs(argv) {
@@ -61,7 +24,7 @@ function parseArgs(argv) {
     let skipPush = false;
     let showHelp = false;
 
-    for (const arg of argv) {
+    for (const arg of argv[0] === "--" ? argv.slice(1) : argv) {
         if (arg === "--skip-push") {
             skipPush = true;
             continue;
@@ -152,63 +115,6 @@ async function loadEnvConfig() {
     };
 }
 
-function readBoolean(value, defaultValue = false) {
-    if (value == null || value === "") {
-        return defaultValue;
-    }
-
-    return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
-}
-
-function resolveLocalPath(targetPath) {
-    if (!targetPath) {
-        return "";
-    }
-
-    return path.isAbsolute(targetPath)
-        ? targetPath
-        : path.resolve(workspaceRoot, targetPath);
-}
-
-function parseList(value) {
-    if (!value) {
-        return [];
-    }
-
-    return String(value)
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
-}
-
-function getTargetEnvPrefix(targetName) {
-    const normalizedName = String(targetName)
-        .trim()
-        .replace(/[^A-Za-z0-9]+/g, "_")
-        .toUpperCase();
-
-    return `DEPLOY_${normalizedName}_`;
-}
-
-function normalizeRemoteDir(remoteDir, label = "DEPLOY_REMOTE_DIR") {
-    const normalized = String(remoteDir || "")
-        .replace(/\\/g, "/")
-        .replace(/\/+$/, "");
-    if (!normalized || normalized === "/") {
-        throw new Error(`${label} must not be empty or root (/).`);
-    }
-    return normalized;
-}
-
-async function ensureDirectoryExists(dirPath, label) {
-    const info = await stat(dirPath).catch(() => null);
-    if (!info || !info.isDirectory()) {
-        throw new Error(
-            `${label} does not exist or is not a directory: ${dirPath}`,
-        );
-    }
-}
-
 function requireValue(config, key) {
     const value = config[key];
     if (!value) {
@@ -239,89 +145,6 @@ function runProcess(command, args = [], options = {}) {
     });
 }
 
-function runShellCommand(command) {
-    return new Promise((resolve, reject) => {
-        const child = spawn(command, {
-            cwd: workspaceRoot,
-            stdio: "inherit",
-            shell: true,
-        });
-
-        child.on("error", reject);
-        child.on("exit", (code) => {
-            if (code === 0) {
-                resolve();
-                return;
-            }
-            reject(
-                new Error(
-                    `Command exited with code ${code ?? "unknown"}: ${command}`,
-                ),
-            );
-        });
-    });
-}
-
-function createLegacyTarget(config) {
-    return {
-        name: "deploy",
-        buildCommand:
-            config.DEPLOY_BUILD_COMMAND || "pnpm -F @cloud-gallery/web build",
-        localDir: resolveLocalPath(config.DEPLOY_LOCAL_DIR || "apps/web/dist"),
-        remoteDir: normalizeRemoteDir(
-            requireValue(config, "DEPLOY_REMOTE_DIR"),
-            "DEPLOY_REMOTE_DIR",
-        ),
-        cleanRemote: readBoolean(config.DEPLOY_CLEAN_REMOTE, false),
-    };
-}
-
-function createNamedTarget(config, targetName, requireRemoteDir = false) {
-    const prefix = getTargetEnvPrefix(targetName);
-    const remoteDirValue = config[`${prefix}REMOTE_DIR`];
-
-    if (!remoteDirValue) {
-        if (requireRemoteDir) {
-            throw new Error(`Missing required config: ${prefix}REMOTE_DIR`);
-        }
-        return null;
-    }
-
-    const isClient = targetName === "client";
-    const defaultBuildCommand = isClient
-        ? "pnpm -F @cloud-gallery/web build"
-        : `pnpm -C ${targetName} build`;
-    const defaultLocalDir = isClient ? "apps/web/dist" : `${targetName}/dist`;
-
-    return {
-        name: targetName,
-        buildCommand: config[`${prefix}BUILD_COMMAND`] || defaultBuildCommand,
-        localDir: resolveLocalPath(config[`${prefix}LOCAL_DIR`] || defaultLocalDir),
-        remoteDir: normalizeRemoteDir(remoteDirValue, `${prefix}REMOTE_DIR`),
-        cleanRemote: readBoolean(config[`${prefix}CLEAN_REMOTE`], false),
-    };
-}
-
-function resolveTargets(config) {
-    const explicitTargets = parseList(config.DEPLOY_TARGETS);
-    if (explicitTargets.length > 0) {
-        return explicitTargets.map((targetName) =>
-            createNamedTarget(config, targetName, true),
-        );
-    }
-
-    const namedTargets = [
-        createNamedTarget(config, "client"),
-        createNamedTarget(config, "server"),
-    ].filter(Boolean);
-
-    if (namedTargets.length > 0) {
-        return namedTargets;
-    }
-
-    return [createLegacyTarget(config)];
-}
-
 async function createConnection(config) {
     const connection = {
         host: requireValue(config, "DEPLOY_HOST"),
@@ -334,7 +157,7 @@ async function createConnection(config) {
 
     if (privateKeyPath) {
         connection.privateKey = await readFile(
-            resolveLocalPath(privateKeyPath),
+            path.resolve(workspaceRoot, privateKeyPath),
             "utf8",
         );
     }
@@ -356,54 +179,35 @@ async function createConnection(config) {
     return connection;
 }
 
-async function buildTarget(target) {
-    console.log(`[${target.name}] Building with: ${target.buildCommand}`);
-    await runShellCommand(target.buildCommand);
-    await ensureDirectoryExists(
-        target.localDir,
-        `${target.name} local build output`,
-    );
-    console.log(`[${target.name}] Build completed.`);
-}
-
-async function uploadTarget(connection, target) {
-    const sftp = new SftpClient(target.name);
-
-    try {
-        console.log(`[${target.name}] Uploading to ${target.remoteDir}`);
-        await sftp.connect({ ...connection });
-
-        const remoteExists = await sftp.exists(target.remoteDir);
-        if (target.cleanRemote && remoteExists) {
-            await sftp.rmdir(target.remoteDir, true);
-        }
-
-        if (!(await sftp.exists(target.remoteDir))) {
-            await sftp.mkdir(target.remoteDir, true);
-        }
-
-        const uploaded = await sftp.uploadDir(
-            target.localDir,
-            target.remoteDir,
-        );
-        if (!uploaded) {
-            throw new Error(`[${target.name}] Upload failed.`);
-        }
-
-        console.log(`[${target.name}] Upload completed.`);
-    } finally {
-        await sftp.end().catch(() => undefined);
-    }
-}
-
-async function buildAndUpload(config) {
-    const targets = resolveTargets(config);
-    const connection = await createConnection(config);
-
-    await Promise.all(targets.map((target) => buildTarget(target)));
-    await Promise.all(
-        targets.map((target) => uploadTarget(connection, target)),
-    );
+function deployOnServer(connection, repoDir, buildOnly) {
+    const quotedDir = "'" + repoDir.replaceAll("'", "'\\''") + "'";
+    const composeCommand = buildOnly ? "docker compose build" : "docker compose up -d --build";
+    const command = `cd ${quotedDir} && git pull --ff-only && git log -1 --oneline && ${composeCommand}`;
+    const client = new ssh2.Client();
+    return new Promise((resolve, reject) => {
+        client.on("error", reject);
+        client.once("close", () => reject(new Error("SSH connection closed before the remote command completed.")));
+        client.once("ready", () => {
+            client.exec(command, (error, stream) => {
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                stream.pipe(process.stdout, { end: false });
+                stream.stderr.pipe(process.stderr, { end: false });
+                stream.on("error", reject);
+                stream.end();
+                stream.once("close", (code, signal) => {
+                    if (code === 0) {
+                        resolve();
+                    } else {
+                        reject(new Error(`Remote command failed (${signal || code || "unknown status"}).`));
+                    }
+                });
+            });
+        });
+        client.connect(connection);
+    }).finally(() => client.end());
 }
 
 async function main() {
@@ -415,12 +219,17 @@ async function main() {
 
     const config = await loadEnvConfig();
 
+    const repoDir = requireValue(config, "DEPLOY_REPO_DIR");
+    if (!repoDir.startsWith("/")) {
+        throw new Error("DEPLOY_REPO_DIR must be the absolute path to the server checkout.");
+    }
+    const connection = await createConnection(config);
     if (!skipPush) {
         await runProcess("git", ["push", ...pushArgs]);
     }
 
-    await buildAndUpload(config);
-    console.log("Deploy finished.");
+    await deployOnServer(connection, repoDir, skipPush);
+    console.log(skipPush ? "Remote Docker build finished." : "Remote Docker deployment finished.");
 }
 
 main().catch((error) => {
