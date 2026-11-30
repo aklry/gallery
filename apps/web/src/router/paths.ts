@@ -6,6 +6,7 @@ export const AppRoutePath = {
     UserAdmin: '/user/admin',
     UserCenter: '/user/center',
     UserMessage: '/user/message',
+    AiCreate: '/picture/ai-create',
     PictureAdd: '/picture/add',
     PictureBatchAdd: '/picture/add/batch',
     PictureAdmin: '/picture/admin',

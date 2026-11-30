@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import {
     pictureControllerGenerateImageV1,
     pictureControllerGetGenerateImageTaskByReferenceV1,
@@ -11,22 +11,44 @@ const REFERENCE_IMAGE_GENERATE_POINTS = GENERATE_IMAGE_POINTS * 2
 
 export type GenerateMode = 'text' | 'image'
 
-export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
-    const taskId = ref('')
+export const useGenerateImageByAi = () => {
     const imageUrl = ref('')
     const text = ref('')
     const loading = ref(false)
     const generateMode = ref<GenerateMode>('text')
     const referenceImageFile = ref<File>()
     const referenceImageUrl = ref('')
-    let pollingTimer: ReturnType<typeof setInterval> | null = null
+    const editingResult = ref(false)
+    const showEditor = computed(() => !imageUrl.value || editingResult.value)
+    const points = computed(() =>
+        generateMode.value === 'image' ? REFERENCE_IMAGE_GENERATE_POINTS : GENERATE_IMAGE_POINTS
+    )
+    let pollingTimer: ReturnType<typeof setTimeout> | undefined
+    let disposed = false
 
-    const clear = () => {
-        if (pollingTimer) {
-            clearInterval(pollingTimer)
-            pollingTimer = null
-            taskId.value = ''
-        }
+    const poll = (taskId: string) => {
+        pollingTimer = setTimeout(async () => {
+            try {
+                const response = await pictureControllerGenerateImageV1({ taskId })
+                if (disposed) return
+                const output = response.data?.output
+                if (response.code === 1 && ['PENDING', 'RUNNING'].includes(output?.task_status)) {
+                    poll(taskId)
+                    return
+                }
+                const result = output?.results?.[0]?.url
+                if (response.code === 1 && output?.task_status === 'SUCCEEDED' && result) {
+                    imageUrl.value = result
+                    editingResult.value = false
+                    message.success('生成成功')
+                } else {
+                    message.error('生成失败，请重试')
+                }
+            } catch {
+                if (!disposed) message.error('获取生图任务失败')
+            }
+            loading.value = false
+        }, 3000)
     }
 
     const handleReferenceImageChange = (file: File) => {
@@ -54,7 +76,7 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
     }
 
     const createTask = async () => {
-        if (referenceImageFile.value) {
+        if (generateMode.value === 'image' && referenceImageFile.value) {
             return await pictureControllerGetGenerateImageTaskByReferenceV1(
                 {
                     prompt: text.value
@@ -68,6 +90,7 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
     }
 
     const handleGenerateImageTaskByAi = async () => {
+        if (loading.value) return
         try {
             if (generateMode.value === 'text' && !text.value.trim()) {
                 message.warning('请输入提示词')
@@ -79,53 +102,23 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
             }
             loading.value = true
             const res = await createTask()
-            if (res.code === 1) {
-                const deductedPoints = referenceImageFile.value
-                    ? REFERENCE_IMAGE_GENERATE_POINTS
-                    : GENERATE_IMAGE_POINTS
-                message.info(`已扣除 ${deductedPoints} 积分`)
-                taskId.value = res.data.output.task_id
-                startPolling()
-            } else if (res.code === 40002) {
-                loading.value = false
-                message.warning('积分不足，请签到或明日再来')
-                clear()
+            if (disposed) return
+            if (res.code === 1 && res.data?.output?.task_id) {
+                poll(res.data.output.task_id)
             } else {
                 loading.value = false
-                clear()
+                if (res.code === 40002) message.warning('积分不足，请签到或明日再来')
+                else message.error(res.message || '生成图片失败')
             }
-        } catch (error) {
+        } catch {
             loading.value = false
-            message.error('生成图片失败')
-            clear()
+            if (!disposed) message.error('生成图片失败')
         }
     }
 
-    const startPolling = () => {
-        pollingTimer = setInterval(async () => {
-            try {
-                const res = await pictureControllerGenerateImageV1({
-                    taskId: taskId.value
-                })
-                if (res.code === 1) {
-                    const taskOutput = res.data.output
-                    if (taskOutput.task_status === 'SUCCEEDED') {
-                        setUrl(taskOutput.results[0].url)
-                        loading.value = false
-                        message.success('生成成功')
-                        clear()
-                    }
-                }
-            } catch (error) {
-                loading.value = false
-                message.error('获取生图任务失败')
-                clear()
-            }
-        }, 3000)
-    }
-
     onBeforeUnmount(() => {
-        clear()
+        disposed = true
+        clearTimeout(pollingTimer)
         clearReferenceImage()
     })
 
@@ -134,6 +127,9 @@ export const useGenerateImageByAi = (setUrl: (url: string) => void) => {
         text,
         loading,
         imageUrl,
+        points,
+        showEditor,
+        editingResult,
         generateMode,
         referenceImageFile,
         referenceImageUrl,

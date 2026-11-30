@@ -68,6 +68,12 @@ export const routes: RouteRecordRaw[] = [
                 }
             },
             {
+                path: AppRoutePath.AiCreate,
+                name: 'ai-create',
+                component: () => import('@/views/picture/add-picture/ai-create.vue'),
+                meta: { access: AccessEnum.USER, title: 'AI 创作' }
+            },
+            {
                 path: 'picture/add/batch',
                 name: 'add-picture-batch',
                 component: () => import('@/views/picture/picture-batch/index.vue'),

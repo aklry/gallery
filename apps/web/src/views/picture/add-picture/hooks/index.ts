@@ -28,18 +28,19 @@ const useAddPicture = () => {
     const spaceId = route.query?.spaceId as string
     const picture = ref<API.UploadPictureVoModel>()
     const url = ref<string>('')
-    const setUrl = (newUrl: string) => {
-        url.value = newUrl
-    }
     const {
         handleGenerateImageTaskByAi,
         text,
         loading: generateLoading,
+        imageUrl: generatedUrl,
+        editingResult,
+        showEditor,
+        points,
         generateMode,
         referenceImageUrl,
         handleReferenceImageChange,
         clearReferenceImage
-    } = useGenerateImageByAi(setUrl)
+    } = useGenerateImageByAi()
     const openCropperModal = ref(false)
     const openExpandModal = ref(false)
     const openAiEditModal = ref(false)
@@ -86,15 +87,16 @@ const useAddPicture = () => {
         }
     }
 
-    const handleUploadPictureByUrl = async () => {
+    const uploadByUrl = async (sourceUrl: string) => {
+        if (uploadLoading.value) return
         uploadLoading.value = true
-        if (!url.value) {
+        if (!sourceUrl) {
             message.error('请输入图片链接')
             uploadLoading.value = false
             return
         }
         try {
-            const res = await pictureControllerUploadFileByUrlV1({ url: url.value, spaceId, id })
+            const res = await pictureControllerUploadFileByUrlV1({ url: sourceUrl, spaceId, id })
             if (res.code === 1) {
                 message.success('上传成功')
                 handleUploadSuccess(res.data)
@@ -109,6 +111,9 @@ const useAddPicture = () => {
             uploadLoading.value = false
         }
     }
+
+    const handleUploadPictureByUrl = () => uploadByUrl(url.value)
+    const saveGeneratedPicture = () => uploadByUrl(generatedUrl.value)
 
     const handleCropSuccess = (cropPicture: API.UploadPictureVoModel) => {
         handleUploadSuccess(cropPicture)
@@ -233,6 +238,11 @@ const useAddPicture = () => {
         openExpandModal,
         text,
         generateLoading,
+        generatedUrl,
+        editingResult,
+        showEditor,
+        saveGeneratedPicture,
+        generationCost: computed(() => (loginUser.value?.userRole === UserRole.ADMIN ? 0 : points.value)),
         generateMode,
         referenceImageUrl,
         handleReferenceImageChange,

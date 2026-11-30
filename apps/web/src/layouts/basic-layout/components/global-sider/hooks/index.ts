@@ -7,7 +7,10 @@ export const useGlobalSider = () => {
     const current = ref<string[]>([AppRoutePath.Home])
 
     const handleClick = (key: string) => {
-        router.push({ path: key })
+        const route = router.currentRoute.value
+        const spaceId = route.name === 'space-detail' ? route.params.id : route.query.spaceId
+        const query = key === AppRoutePath.AiCreate && typeof spaceId === 'string' ? { spaceId } : undefined
+        router.push({ path: key, query })
     }
 
     router.afterEach((to, _from) => {

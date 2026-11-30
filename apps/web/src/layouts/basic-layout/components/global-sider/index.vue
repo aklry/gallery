@@ -11,6 +11,7 @@ import {
     LeftOutlined,
     RightOutlined,
     PlusCircleOutlined,
+    RobotOutlined,
     FolderAddOutlined,
     TeamOutlined,
     PictureOutlined,
@@ -82,6 +83,7 @@ const menuList = computed<MenuItem[]>(() => {
     if (loginUser.value && loginUser.value.id) {
         list.push(
             { key: AppRoutePath.PictureAdd, icon: PlusCircleOutlined, title: '创建图片' },
+            { key: AppRoutePath.AiCreate, icon: RobotOutlined, title: 'AI 创作' },
             { key: AppRoutePath.SpaceAdd, icon: FolderAddOutlined, title: '创建空间' },
             { key: AppRoutePath.SpaceUser, icon: FileOutlined, title: '我的空间' },
             { key: AppRoutePath.UserMessage, icon: MessageOutlined, title: '我的消息' },
@@ -157,7 +159,13 @@ const menuList = computed<MenuItem[]>(() => {
         <!-- 导航图标 -->
         <nav class="sider-nav">
             <a-tooltip v-for="item in menuList" :key="item.key" :title="item.title" placement="right">
-                <div class="nav-item" :class="{ active: current.includes(item.key) }" @click="handleClick(item.key)">
+                <button
+                    type="button"
+                    :aria-label="item.title"
+                    class="nav-item"
+                    :class="{ active: current.includes(item.key) }"
+                    @click="handleClick(item.key)"
+                >
                     <a-badge
                         v-if="item.key === AppRoutePath.UserMessage"
                         :count="unreadCount"
@@ -173,7 +181,7 @@ const menuList = computed<MenuItem[]>(() => {
                         <component :is="item.icon" class="nav-icon" />
                     </a-badge>
                     <component v-else :is="item.icon" class="nav-icon" />
-                </div>
+                </button>
             </a-tooltip>
         </nav>
     </div>

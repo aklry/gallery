@@ -8,6 +8,7 @@ import {
     LogoutOutlined,
     PictureOutlined,
     PlusOutlined,
+    RobotOutlined,
     ShareAltOutlined,
     TeamOutlined
 } from '@ant-design/icons-vue'
@@ -117,10 +118,19 @@ const {
                     v-if="canUploadPicture"
                     type="primary"
                     class="!rounded-xl !h-10 !px-5 !bg-indigo-600 hover:!scale-105 transition-transform flex items-center justify-center gap-2 border-none shadow-lg shadow-indigo-200"
-                    @click="handleCreateImage"
+                    @click="handleCreateImage()"
                 >
                     <PlusOutlined />
                     <span class="font-bold">上传图片</span>
+                </a-button>
+
+                <a-button
+                    v-if="canUploadPicture"
+                    class="!rounded-xl !h-10 !px-5 !text-indigo-600 !border-indigo-200"
+                    @click="handleCreateImage(true)"
+                >
+                    <RobotOutlined />
+                    <span class="font-bold">AI 创作</span>
                 </a-button>
 
                 <a-button
@@ -206,7 +216,7 @@ const {
                     v-if="canUploadPicture"
                     type="primary"
                     class="!rounded-xl !h-11 !px-8 !bg-indigo-600 hover:!scale-105 transition-transform flex items-center gap-2 border-none shadow-lg shadow-indigo-200 mt-4"
-                    @click="handleCreateImage"
+                    @click="handleCreateImage()"
                 >
                     <PlusOutlined />
                     <span class="font-bold text-base">立即上传</span>

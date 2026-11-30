@@ -1,3 +1,4 @@
+import { AppRoutePath } from '@/router/paths'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
@@ -210,12 +211,12 @@ export const useSpaceDetail = () => {
         }
     }
 
-    const handleCreateImage = () => {
+    const handleCreateImage = (aiCreation = false) => {
         if (!canUploadPicture.value) {
             message.warning('当前角色没有上传图片权限')
             return
         }
-        void router.push(`/picture/add?spaceId=${spaceId}`)
+        void router.push({ path: aiCreation ? AppRoutePath.AiCreate : AppRoutePath.PictureAdd, query: { spaceId } })
     }
 
     const handleDeletePrivatePicture = async (id: string) => {
