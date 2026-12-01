@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { createHash, randomUUID } from 'node:crypto'
 import { extname } from 'node:path'
 import { BusinessException } from '@shared/custom-exception'
 import { BusinessStatus } from '@core/config'
@@ -20,6 +21,7 @@ import {
     PartialQueryPictureDto,
     QueryPictureDto,
     RecommendPictureDto,
+    RecommendationExposureDto,
     UploadBatchPictureDto,
     UpdatePictureDto,
     UploadPictureDto,
@@ -55,7 +57,14 @@ const BEHAVIOR_WEIGHTS = {
 
 type WeightMap = Record<string, number>
 
+type RankedFeed = {
+    ids: string[]
+    cohort: 'guest' | 'cold' | 'returning'
+    strategy: string
+}
+
 type UserInterestProfile = {
+    recentPictureCount: number
     categoryWeights: WeightMap
     tagWeights: WeightMap
     colorWeights: WeightMap
@@ -303,6 +312,7 @@ export class PictureService {
         }
 
         const profile: UserInterestProfile = {
+            recentPictureCount: 0,
             categoryWeights: {},
             tagWeights: {},
             colorWeights: {},
@@ -311,6 +321,14 @@ export class PictureService {
             keywordWeights: {},
             consumedPictureIds
         }
+
+        const recentCutoff = Date.now() - 30 * 86400000
+        const recentIds = new Set(
+            [...likes, ...favorites, ...downloads]
+                .filter(action => action.createTime.getTime() >= recentCutoff)
+                .map(action => action.pictureId)
+        )
+        profile.recentPictureCount = sourcePictures.filter(picture => recentIds.has(picture.id)).length
 
         sourcePictures.forEach(picture => {
             const weight = actionWeights.get(picture.id) ?? 0
@@ -331,16 +349,12 @@ export class PictureService {
         return profile
     }
 
-    private getRecommendCacheKey(userId?: string): string {
-        return `recommend:ranked_ids:${userId || 'guest'}`
-    }
-
     private async loadPicturesByIds(ids: string[]): Promise<ShowPictureModelVo[]> {
         if (ids.length === 0) {
             return []
         }
         const pictures = await this.prismaService.picture.findMany({
-            where: { id: { in: ids }, isDelete: 0 }
+            where: { ...this.buildRecommendBaseWhere(), id: { in: ids } }
         })
         const pictureMap = new Map(pictures.map(p => [p.id, p]))
         return ids
@@ -362,6 +376,32 @@ export class PictureService {
                   }
                 : {})
         }
+    }
+
+    private async getTrendingIds(): Promise<string[]> {
+        const key = 'recommend:home:trending:v1'
+        const cached = await this.redisService.get(key)
+        if (cached) return cached
+
+        const since = new Date(Date.now() - 7 * 86400000)
+        const rows = await this.prismaService.$queryRaw<{ pictureId: string }[]>(
+            Prisma.sql`SELECT actions.pictureId
+                FROM (
+                    SELECT pictureId, userId FROM picture_favorite
+                    WHERE status = 'ACTIVE' AND isDelete = 0 AND updateTime >= ${since}
+                    UNION ALL
+                    SELECT pictureId, userId FROM picture_download
+                    WHERE isDelete = 0 AND createTime >= ${since}
+                ) actions
+                JOIN picture p ON p.id = actions.pictureId
+                WHERE p.spaceId IS NULL AND p.reviewStatus = ${ReviewStatus.PASS} AND p.isDelete = 0
+                GROUP BY actions.pictureId
+                ORDER BY COUNT(DISTINCT actions.userId) DESC, actions.pictureId
+                LIMIT 500`
+        )
+        const ids = rows.map(row => row.pictureId)
+        await this.redisService.set(key, ids, RECOMMEND_CACHE_TTL_SECONDS)
+        return ids
     }
 
     private async loadGuestRecommendCandidates() {
@@ -486,7 +526,7 @@ export class PictureService {
         return Math.max(0, 1 - daysAgo / 30)
     }
 
-    private scoreCandidatesForProfile(candidates: any[], profile: UserInterestProfile) {
+    private scoreCandidatesForProfile(candidates: any[], profile: UserInterestProfile, confidence: number) {
         if (candidates.length === 0) {
             return []
         }
@@ -498,7 +538,9 @@ export class PictureService {
         return candidates
             .map((item, index) => {
                 const baseScore =
-                    0.65 * contentScores[index] + 0.2 * popularityScores[index] + 0.15 * freshnessScores[index]
+                    confidence *
+                        (0.65 * contentScores[index] + 0.2 * popularityScores[index] + 0.15 * freshnessScores[index]) +
+                    (1 - confidence) * (0.65 * popularityScores[index] + 0.35 * freshnessScores[index])
                 // 添加 ±5% 的随机扰动，避免每次结果完全相同
                 const jitter = (Math.random() - 0.5) * 0.1
                 return {
@@ -531,58 +573,146 @@ export class PictureService {
             .map(({ item }) => item)
     }
 
-    async recommendPictures(recommendPictureDto: RecommendPictureDto, req: Request) {
-        const { current, pageSize } = recommendPictureDto
-        const currentPage = Number(current)
-        const pageSizeNumber = Number(pageSize)
+    private diversifyFirstPage<T extends { userId: string; tags: string }>(ranked: T[]) {
+        const remaining = [...ranked]
+        const first: T[] = []
+        let previousTags = new Set<string>()
+        while (first.length < MAX_RECOMMEND_PAGE_SIZE && remaining.length) {
+            const previous = first[first.length - 1]
+            // Stay close to the original ranking, especially when the pool is homogeneous.
+            const index = previous
+                ? remaining.slice(0, 10).findIndex(candidate => {
+                      if (candidate.userId === previous.userId) return false
+                      const tags = new Set(this.parsePictureTags(candidate.tags))
+                      const overlap = [...tags].filter(tag => previousTags.has(tag)).length
+                      return !overlap || overlap / (tags.size + previousTags.size - overlap) < 0.7
+                  })
+                : 0
+            const [item] = remaining.splice(Math.max(0, index), 1)
+            first.push(item)
+            previousTags = new Set(this.parsePictureTags(item.tags))
+        }
+        return first.concat(remaining)
+    }
 
+    private async rankHomeFeed(userId: string | undefined, baseline: boolean): Promise<RankedFeed> {
+        const [profile, trendingIds] = await Promise.all([
+            userId ? this.buildUserInterestProfile(userId) : null,
+            baseline ? [] : this.getTrendingIds()
+        ])
+        const [base, trending] = await Promise.all([
+            profile ? this.loadPersonalizedRecommendCandidates(profile) : this.loadGuestRecommendCandidates(),
+            trendingIds.length
+                ? this.prismaService.picture.findMany({
+                      where: { ...this.buildRecommendBaseWhere(), id: { in: trendingIds } }
+                  })
+                : []
+        ])
+        const candidates = new Map(base.map(item => [item.id, item]))
+        for (const item of trending) {
+            if (!profile?.consumedPictureIds.has(item.id)) candidates.set(item.id, item)
+        }
+        const pool = Array.from(candidates.values())
+        const ranked = profile
+            ? this.scoreCandidatesForProfile(pool, profile, baseline ? 1 : Math.min(profile.recentPictureCount / 10, 1))
+            : this.scoreGuestCandidates(pool)
+        // Reserve two discovery slots for eligible, rising pictures beyond the top 20.
+        const head = ranked.slice(0, MAX_RECOMMEND_PAGE_SIZE)
+        const inHead = new Set(head.map(item => item.id))
+        const promoted = trendingIds.filter(id => candidates.has(id) && !inHead.has(id)).slice(0, 2)
+        promoted.forEach((id, index) => head.splice(6 + index * 8, 0, candidates.get(id)))
+        const promotedIds = new Set(promoted)
+        const ordered = head.concat(ranked.slice(MAX_RECOMMEND_PAGE_SIZE).filter(item => !promotedIds.has(item.id)))
+        return {
+            ids: (baseline ? ranked : this.diversifyFirstPage(ordered)).map(item => item.id),
+            cohort: userId ? (profile?.recentPictureCount >= 10 ? 'returning' : 'cold') : 'guest',
+            strategy: baseline ? 'home-v1' : 'home-v2'
+        }
+    }
+
+    private feedKey(req: Request, feedId: string) {
+        return `recommend:home:${req.session?.user?.id || 'guest'}:feed:${feedId}`
+    }
+
+    private async readFeed(req: Request, feedId: string): Promise<RankedFeed | null> {
+        const rankKey = await this.redisService.get(this.feedKey(req, feedId))
+        return rankKey ? this.redisService.get(rankKey) : null
+    }
+
+    async recommendPictures(dto: RecommendPictureDto, req: Request) {
+        const page = Number(dto.current)
+        const size = Number(dto.pageSize)
         if (
-            !Number.isFinite(currentPage) ||
-            currentPage <= 0 ||
-            !Number.isFinite(pageSizeNumber) ||
-            pageSizeNumber <= 0
+            !Number.isSafeInteger(page) ||
+            page < 1 ||
+            !Number.isSafeInteger(size) ||
+            size < 1 ||
+            size > MAX_RECOMMEND_PAGE_SIZE
         ) {
             throw new BusinessException(BusinessStatus.PARAMS_ERROR.message, BusinessStatus.PARAMS_ERROR.code)
         }
-
-        if (pageSizeNumber > MAX_RECOMMEND_PAGE_SIZE) {
-            throw new BusinessException(BusinessStatus.OPERATION_ERROR.message, BusinessStatus.OPERATION_ERROR.code)
-        }
-
-        const loginUser = req.session?.user
-        const cacheKey = this.getRecommendCacheKey(loginUser?.id)
-        const skip = (currentPage - 1) * pageSizeNumber
-
-        // 翻页请求：尝试从 Redis 读取已缓存的排序 ID 列表
-        if (currentPage > 1) {
-            const cachedIds: string[] | null = await this.redisService.get(cacheKey)
-            if (cachedIds && Array.isArray(cachedIds)) {
-                const pageIds = cachedIds.slice(skip, skip + pageSizeNumber)
-                const list = await this.loadPicturesByIds(pageIds)
-                return { list, total: cachedIds.length }
+        const userId = req.session?.user?.id
+        const feedId = dto.feedId ?? randomUUID()
+        let feed: RankedFeed
+        if (dto.feedId) {
+            feed = await this.readFeed(req, feedId)
+            if (!feed) return { feedId, nextCursor: null, expired: true, total: 0, list: [] }
+        } else {
+            const percent = Number(process.env.HOME_RECOMMEND_CONTROL_PERCENT || 0)
+            const bucket =
+                createHash('sha256')
+                    .update(userId || req.sessionID || feedId)
+                    .digest()
+                    .readUInt32BE(0) % 100
+            const baseline = bucket < Math.min(percent, 100)
+            const latestKey = `recommend:home:${userId || 'guest'}:${baseline ? 'v1' : 'v2'}:latest`
+            let rankKey = !userId || page > 1 ? await this.redisService.get(latestKey) : null
+            feed = rankKey ? await this.redisService.get(rankKey) : null
+            if (!feed) {
+                feed = await this.rankHomeFeed(userId, baseline)
+                rankKey = `recommend:home:rank:${randomUUID()}`
+                await this.redisService.set(rankKey, feed, 3600 + RECOMMEND_CACHE_TTL_SECONDS + 60)
+                await this.redisService.set(latestKey, rankKey, RECOMMEND_CACHE_TTL_SECONDS)
             }
-            // 缓存未命中，降级走全量计算
+            await this.redisService.set(this.feedKey(req, feedId), rankKey, 3600)
         }
 
-        // 首次请求或缓存未命中：执行完整的召回 → 打分 → 排序流程
-        const profile = loginUser?.id ? await this.buildUserInterestProfile(loginUser.id) : null
-        const candidates = profile
-            ? await this.loadPersonalizedRecommendCandidates(profile)
-            : await this.loadGuestRecommendCandidates()
-        const rankedPictures = profile
-            ? this.scoreCandidatesForProfile(candidates, profile)
-            : this.scoreGuestCandidates(candidates)
-
-        // 缓存排好序的 ID 列表到 Redis
-        const rankedIds = rankedPictures.map(item => item.id)
-        await this.redisService.set(cacheKey, rankedIds, RECOMMEND_CACHE_TTL_SECONDS)
-
-        const pagePictures = rankedPictures.slice(skip, skip + pageSizeNumber)
-
+        let offset = dto.cursor ?? (page - 1) * size
+        const list: ShowPictureModelVo[] = []
+        let batchSize = size
+        while (list.length < size && offset < feed.ids.length) {
+            const ids = feed.ids.slice(offset, offset + batchSize)
+            const visible = await this.loadPicturesByIds(ids)
+            const accepted = visible.slice(0, size - list.length)
+            list.push(...accepted)
+            offset += accepted.length < visible.length ? ids.indexOf(accepted[accepted.length - 1].id) + 1 : ids.length
+            batchSize = MAX_RECOMMEND_PAGE_SIZE * 3
+        }
         return {
-            list: pagePictures.map(item => this.buildShowPictureVo(item)),
-            total: rankedIds.length
+            feedId,
+            list,
+            total: feed.ids.length,
+            nextCursor: offset < feed.ids.length ? offset : null,
+            expired: false
         }
+    }
+
+    async recordRecommendationExposures(dto: RecommendationExposureDto, req: Request) {
+        const feed = await this.readFeed(req, dto.feedId)
+        if (!feed) return
+        const allowed = new Set(feed.ids)
+        const ids = [...new Set(dto.pictureIds)].filter(id => allowed.has(id))
+        if (!ids.length) return
+        await this.prismaService.recommendation_exposure.createMany({
+            data: ids.map(pictureId => ({
+                feedId: dto.feedId,
+                pictureId,
+                userId: req.session?.user?.id ?? null,
+                strategy: feed.strategy,
+                cohort: feed.cohort
+            })),
+            skipDuplicates: true
+        })
     }
 
     async getPictureByPage(queryPictureDto: QueryPictureDto) {

@@ -23,6 +23,7 @@ import {
     PictureViewVo,
     PictureVo,
     ShowPictureVo,
+    RecommendPictureVo,
     MyPictureVo,
     TagCategoryListVo,
     UpdatePictureVo,
@@ -46,6 +47,7 @@ import {
     PartialQueryPictureDto,
     QueryPictureDto,
     RecommendPictureDto,
+    RecommendationExposureDto,
     ReviewPictureDto,
     UpdatePictureDto,
     UploadBatchPictureDto,
@@ -102,11 +104,20 @@ export class PictureController {
     }
 
     @Post('/recommend')
-    @ApiResponse({ type: ShowPictureVo })
+    @ApiResponse({ type: RecommendPictureVo })
     @ApiOperation({ summary: '首页推荐图片' })
     async recommendPictures(@Body(new ValidationPipe()) recommendPictureDto: RecommendPictureDto, @Req() req: Request) {
         const data = await this.pictureService.recommendPictures(recommendPictureDto, req)
         return this.responseService.success(data)
+    }
+
+    @Post('/recommend/exposures')
+    async recordRecommendationExposures(
+        @Body(new ValidationPipe()) body: RecommendationExposureDto,
+        @Req() req: Request
+    ) {
+        await this.pictureService.recordRecommendationExposures(body, req)
+        return this.responseService.success(null)
     }
 
     @Get('/list/color')

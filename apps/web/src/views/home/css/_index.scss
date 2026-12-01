@@ -11,7 +11,7 @@
 }
 
 .search-hero {
-    @apply relative mx-4 mb-6 mt-2 flex flex-col items-center justify-center overflow-hidden rounded-b-3xl px-4 py-10 md:mx-6 lg:mx-8 xl:mx-10;
+    @apply relative mx-4 mb-6 mt-2 flex flex-col items-center justify-center overflow-hidden rounded-b-3xl px-4 py-4 md:mx-6 md:py-10 lg:mx-8 xl:mx-10;
 
     background: linear-gradient(135deg, rgb(255 255 255 / 60%) 0%, rgb(255 255 255 / 30%) 100%);
     backdrop-filter: blur(20px);
@@ -134,7 +134,7 @@
 }
 
 .picture-card {
-    @apply relative cursor-pointer overflow-hidden rounded-2xl border border-gray-100 bg-white;
+    @apply relative block cursor-pointer overflow-hidden rounded-2xl border border-gray-100 bg-white;
 
     box-shadow: 0 4px 12px rgb(0 0 0 / 3%);
     transform: perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0) scale(1);
@@ -145,7 +145,13 @@
     transform-style: preserve-3d;
     will-change: transform;
 
-    &:hover {
+    &:focus-visible {
+        outline: 3px solid #2563eb;
+        outline-offset: 2px;
+    }
+
+    &:hover,
+    &:focus-visible {
         transition:
             transform 0.15s cubic-bezier(0.2, 0, 0.2, 1),
             box-shadow 0.3s ease,
@@ -334,6 +340,10 @@
         animation: none;
         content: none;
     }
+}
+
+.feed-action {
+    @apply rounded-full bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100;
 }
 
 .load-more-sentinel {

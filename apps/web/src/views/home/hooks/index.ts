@@ -1,11 +1,8 @@
 import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick, type Ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { pictureControllerGetPictureByPageVoV1, pictureControllerRecommendPicturesV1 } from '@/api/picture'
-import { message } from 'ant-design-vue'
 import ryRequest from '@/services'
 
 const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref<HTMLDivElement | null>) => {
-    const router = useRouter()
     const dataList = ref<API.ShowPictureModelVo[]>([])
     const total = ref<number>(0)
     const hasUserScrolled = ref(false)
@@ -17,13 +14,18 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         sortOrder: 'desc'
     })
     const loading = ref(true)
+    const failedPage = ref<string>()
     const noMore = ref(false)
+    const feedId = ref<string>()
+    const expired = ref(false)
+    let cursor: number | undefined
     let requestId = 0
     let observer: IntersectionObserver | null = null
     let lastSentinelEl: HTMLDivElement | null = null
 
     const fetchData = async (current = '1') => {
         const id = ++requestId
+        failedPage.value = undefined
         loading.value = true
         const criteria = { ...searchParams, current }
         const options = { cancelGroup: 'homeFeed' }
@@ -37,17 +39,27 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
 
             do {
                 const pageNumber = String(page)
-                const { data } = filtered
+                const { data }: { data: API.RecommendPicturePage } = filtered
                     ? await pictureControllerGetPictureByPageVoV1({ ...criteria, current: pageNumber }, options)
                     : await pictureControllerRecommendPicturesV1(
-                          { current: pageNumber, pageSize, scene: 'home' },
+                          { current: pageNumber, pageSize, scene: 'home', feedId: feedId.value, cursor },
                           options
                       )
                 if (id !== requestId) return
 
+                if (data.expired) {
+                    expired.value = true
+                    noMore.value = true
+                    return
+                }
+                feedId.value = data.feedId
+                cursor = data.nextCursor ?? undefined
                 searchParams.current = pageNumber
                 total.value = data.total
-                noMore.value = data.list.length === 0 || page * Number(pageSize) >= data.total
+                noMore.value =
+                    data.nextCursor === undefined
+                        ? data.list.length === 0 || page * Number(pageSize) >= data.total
+                        : data.nextCursor === null
                 for (const picture of data.list) {
                     if (seen.has(picture.id)) continue
                     seen.add(picture.id)
@@ -62,39 +74,28 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
                 dataList.value = dataList.value.concat(newPictures)
             }
         } catch (error) {
-            if (id === requestId && !ryRequest.isCancel(error)) message.error('获取图片失败')
+            if (id === requestId && !ryRequest.isCancel(error)) failedPage.value = current
         } finally {
             if (id === requestId) loading.value = false
         }
     }
 
-    const initializeHomeFeed = () => {
-        resetAndFetch()
-        return fetchData()
-    }
-
-    const resetAndFetch = () => {
-        searchParams.current = '1'
+    const initializeHomeFeed = (filters: Pick<API.QueryPictureDto, 'searchText' | 'category' | 'tags'>) => {
+        feedId.value = undefined
+        cursor = undefined
+        expired.value = false
+        Object.assign(searchParams, {
+            current: '1',
+            searchText: filters.searchText,
+            category: filters.category,
+            tags: filters.tags
+        })
+        dataList.value = []
+        total.value = 0
         noMore.value = false
-        hasUserScrolled.value = false
-        backToTopVisible.value = containerRef.value ? containerRef.value.scrollTop >= getBackToTopThreshold() : false
-    }
-
-    const changeTabs = (key: string) => {
-        searchParams.category = key === 'all' ? undefined : key
-    }
-
-    const changeTags = (tags: string[]) => {
-        searchParams.tags = tags
-    }
-
-    const clickPicture = (id: string) => {
-        void router.push(`/picture/${id}`)
-    }
-
-    const handleSearchPicture = (value: string) => {
-        searchParams.searchText = value.trim() || undefined
-        void initializeHomeFeed()
+        if (containerRef.value) containerRef.value.scrollTop = 0
+        updateScrollState()
+        return fetchData()
     }
 
     const getBackToTopThreshold = () => {
@@ -115,9 +116,16 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
     }
 
     const loadMore = () => {
-        if (loading.value || noMore.value) return
+        if (loading.value || noMore.value || failedPage.value) return
         const newPage = (parseInt(searchParams.current as string, 10) + 1).toString()
-        fetchData(newPage)
+        return fetchData(newPage)
+    }
+
+    const fillViewport = () => {
+        const container = containerRef.value
+        if (container && container.clientHeight > 0 && container.scrollHeight <= container.clientHeight + 1) {
+            return loadMore()
+        }
     }
 
     const scrollToTop = () => {
@@ -135,7 +143,8 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         if (sentinelRef.value === lastSentinelEl && observer) return
 
         if (observer) observer.disconnect()
-        if (!sentinelRef.value || !containerRef.value) return
+        lastSentinelEl = null
+        if (!sentinelRef.value || !containerRef.value || typeof IntersectionObserver === 'undefined') return
 
         lastSentinelEl = sentinelRef.value
 
@@ -161,18 +170,11 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         updateScrollState()
     })
 
-    watch([() => searchParams.category, () => searchParams.tags], () => {
-        void initializeHomeFeed()
-    })
-
-    // 数据变化后重新挂载 observer（sentinel 可能因 v-if 重新渲染）
-    watch(dataList, async () => {
-        await nextTick()
-        setupObserver()
-    })
+    watch(sentinelRef, setupObserver, { flush: 'post' })
 
     onBeforeUnmount(() => {
         containerRef.value?.removeEventListener('scroll', handleContainerScroll)
+        requestId++
         if (observer) {
             observer.disconnect()
             observer = null
@@ -187,12 +189,13 @@ const useHomeHooks = (containerRef: Ref<HTMLDivElement | null>, sentinelRef: Ref
         loading,
         noMore,
         backToTopVisible,
-        changeTabs,
-        changeTags,
-        clickPicture,
+        loadMore,
+        fillViewport,
+        failedPage,
+        expired,
+        feedId,
         initializeHomeFeed,
         fetchData,
-        handleSearchPicture,
         scrollToTop
     }
 }

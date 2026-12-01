@@ -84,7 +84,15 @@ export interface QueryPictureParams extends PageRequest {
     queryMyCollection?: boolean
 }
 
+export interface RecommendationPage extends PageResult<PictureItem> {
+    feedId?: string
+    nextCursor?: number | null
+    expired?: boolean
+}
+
 export interface RecommendPictureParams extends PageRequest {
+    feedId?: string
+    cursor?: number
     scene?: string
 }
 

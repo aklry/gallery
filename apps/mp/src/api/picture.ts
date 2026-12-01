@@ -6,11 +6,12 @@ import type {
     PictureItem,
     QueryPictureParams,
     RecommendPictureParams,
+    RecommendationPage,
     TagCategoryResult
 } from './types'
 
 export function recommendPictures(params: RecommendPictureParams) {
-    return http.post<PageResult<PictureItem>, RecommendPictureParams>('/api/v1/picture/recommend', params)
+    return http.post<RecommendationPage, RecommendPictureParams>('/api/v1/picture/recommend', params)
 }
 
 export function queryPictures(params: Partial<QueryPictureParams>) {

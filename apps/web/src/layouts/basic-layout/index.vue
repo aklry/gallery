@@ -3,7 +3,13 @@
         <global-sider />
         <a-layout class="h-full min-w-0 flex-1">
             <a-layout-content class="content min-w-0">
-                <router-view />
+                <router-view v-slot="{ Component, route }">
+                    <KeepAlive
+                        :include="route.name === 'home' || route.name === 'picture-detail' ? ['GalleryHome'] : []"
+                    >
+                        <component :is="Component" />
+                    </KeepAlive>
+                </router-view>
             </a-layout-content>
             <a-layout-footer>
                 <global-footer />

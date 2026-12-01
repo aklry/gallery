@@ -45,6 +45,7 @@ services:
       CORS: https://${GALLERY_DOMAIN:?Set public DNS name}
       TRUST_PROXY_HOPS: 1
       SESSION_COOKIE_SECURE: "true"
+      HOME_RECOMMEND_CONTROL_PERCENT: ${HOME_RECOMMEND_CONTROL_PERCENT:-0}
       DATABASE_URL: mysql://gallery:${MYSQL_PASSWORD:?Set MySQL application password}@mysql:3306/gallery
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set Redis password}

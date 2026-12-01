@@ -49,3 +49,17 @@ export class ShowPictureVo extends ResponseVo<ShowPictureVoType> {
     @ApiProperty({ description: '图片信息', type: ShowPictureVoType })
     data: ShowPictureVoType
 }
+
+export class RecommendPicturePage extends ShowPictureVoType {
+    @ApiProperty()
+    feedId: string
+    @ApiProperty({ type: Number, nullable: true })
+    nextCursor: number | null
+    @ApiProperty()
+    expired: boolean
+}
+
+export class RecommendPictureVo extends ResponseVo<RecommendPicturePage> {
+    @ApiProperty({ type: RecommendPicturePage })
+    data: RecommendPicturePage
+}

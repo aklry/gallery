@@ -867,6 +867,8 @@ declare namespace API {
     }
 
     type RecommendPictureDto = {
+        feedId?: string
+        cursor?: number
         /** 当前页 */
         current: string
         /** 每页条数 */
@@ -942,6 +944,12 @@ declare namespace API {
         timestamp: string
         /** 路径 */
         path: string
+    }
+
+    type RecommendPicturePage = ShowPictureVoType & {
+        feedId?: string
+        nextCursor?: number | null
+        expired?: boolean
     }
 
     type ShowPictureVoType = {

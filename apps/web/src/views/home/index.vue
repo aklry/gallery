@@ -1,15 +1,24 @@
 <script setup lang="ts">
 import { DownloadOutlined, EyeOutlined, LikeOutlined, LoadingOutlined, StarOutlined } from '@ant-design/icons-vue'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { LazyImg, Waterfall } from 'vue-waterfall-plugin-next'
 import 'vue-waterfall-plugin-next/dist/style.css'
 import usePictureStore from '@/store/modules/picture'
 import TagBars from './components/tag-bars/index.vue'
 import Tabs from './components/tabs/index.vue'
 import { resolveHomeDisplayState } from './display-state'
+import { useHomeExposures } from './hooks/exposures'
 import useHomeHooks from './hooks'
 
+defineOptions({ name: 'GalleryHome' })
+const route = useRoute()
+const router = useRouter()
+const searchDraft = ref('')
+let savedScrollTop: number | undefined
+const feedRef = ref<HTMLDivElement | null>(null)
+const savedFeedHeight = ref<number>()
 const pictureStore = usePictureStore()
 const { tag_category, tag_category_loaded } = storeToRefs(pictureStore)
 const containerRef = ref<HTMLDivElement | null>(null)
@@ -26,10 +35,12 @@ const thumbnailLoadOptions = {
 }
 const {
     dataList,
-    changeTabs,
-    changeTags,
-    clickPicture,
-    handleSearchPicture,
+    fetchData,
+    loadMore,
+    failedPage,
+    feedId,
+    expired,
+    fillViewport,
     searchParams,
     loading,
     noMore,
@@ -37,6 +48,63 @@ const {
     backToTopVisible,
     scrollToTop
 } = useHomeHooks(containerRef, sentinelRef)
+
+const observeCards = useHomeExposures(
+    containerRef,
+    computed(() => (route.name === 'home' && waterfallReady.value ? feedId.value : undefined))
+)
+
+const hasFilters = computed(() =>
+    Boolean(searchParams.category || searchParams.searchText || searchParams.tags?.length)
+)
+const setFilters = (changes: LocationQueryRaw) => router.replace({ query: { ...route.query, ...changes } })
+const clearFilters = () => setFilters({ q: undefined, category: undefined, tag: undefined })
+
+let loadedPath: string | undefined
+watch(
+    () => (route.name === 'home' ? route.fullPath : undefined),
+    path => {
+        if (!path || path === loadedPath) return
+        loadedPath = path
+        savedScrollTop = undefined
+        savedFeedHeight.value = undefined
+        const { q, category, tag } = route.query
+        const tags = (Array.isArray(tag) ? tag : [tag]).filter((value): value is string => !!value)
+        searchDraft.value = typeof q === 'string' ? q.trim() : ''
+        void initializeHomeFeed({
+            searchText: searchDraft.value || undefined,
+            category: typeof category === 'string' ? category : undefined,
+            tags
+        })
+    },
+    { immediate: true }
+)
+
+onBeforeRouteLeave(() => {
+    savedScrollTop = containerRef.value?.scrollTop
+    savedFeedHeight.value = feedRef.value?.offsetHeight
+})
+
+onActivated(async () => {
+    await nextTick()
+    if (savedScrollTop === undefined || !containerRef.value) return
+    containerRef.value.scrollTop = savedScrollTop
+    waterfallRef.value?.renderer()
+})
+
+const onWaterfallRender = async () => {
+    waterfallReady.value = true
+    await nextTick()
+    if (route.name !== 'home') return
+    if (savedScrollTop !== undefined && containerRef.value) {
+        savedFeedHeight.value = undefined
+        await nextTick()
+        containerRef.value.scrollTop = savedScrollTop
+        savedScrollTop = undefined
+    }
+    observeCards()
+    void fillViewport()
+}
 
 const displayState = computed(() =>
     resolveHomeDisplayState({
@@ -60,7 +128,6 @@ const getPlaceholderRatio = (width: number, height: number) => {
 }
 
 onMounted(() => {
-    void initializeHomeFeed()
     if (!tag_category_loaded.value) {
         void pictureStore.getTagCategory()
     }
@@ -101,21 +168,39 @@ const handleMouseLeave = (e: MouseEvent) => {
             <p class="hero-subtitle">在这里找到高质量图片内容，激发你的下一次创作</p>
             <div class="input-search-wrapper">
                 <a-input-search
+                    v-model:value="searchDraft"
                     allow-clear
                     class="custom-search"
                     placeholder="例如：风景、人物、赛博朋克..."
                     size="large"
                     enterButton="搜索"
-                    @search="handleSearchPicture"
+                    @search="(value: string) => setFilters({ q: value.trim() || undefined })"
                 />
             </div>
         </div>
 
         <div class="main-content">
-            <tabs :tag_category="tag_category" @changeTabs="changeTabs" />
-            <tag-bars :tag_category="tag_category" :selected-tags="searchParams.tags ?? []" @changeTags="changeTags" />
+            <tabs
+                :tag_category="tag_category"
+                :active-key="searchParams.category || 'all'"
+                @changeTabs="key => setFilters({ category: key === 'all' ? undefined : key })"
+            />
+            <tag-bars
+                :tag_category="tag_category"
+                :selected-tags="searchParams.tags ?? []"
+                @changeTags="tags => setFilters({ tag: tags })"
+            />
 
-            <div v-if="displayState !== 'empty'" class="home-feed" :aria-busy="!waterfallReady">
+            <p v-if="loading && !dataList.length && hasFilters" class="text-center text-sm text-gray-500" role="status">
+                正在更新筛选结果…
+            </p>
+            <div
+                v-if="displayState !== 'empty'"
+                ref="feedRef"
+                class="home-feed"
+                :style="{ minHeight: savedFeedHeight ? savedFeedHeight + 'px' : undefined }"
+                :aria-busy="!waterfallReady"
+            >
                 <div v-if="!waterfallReady" class="home-feed__skeleton" aria-hidden="true">
                     <div v-for="card in 4" :key="card" class="home-feed__placeholder"></div>
                 </div>
@@ -130,12 +215,14 @@ const handleMouseLeave = (e: MouseEvent) => {
                     :delay="32"
                     :pos-duration="0"
                     :load-props="thumbnailLoadOptions"
-                    @after-render="waterfallReady = true"
+                    @after-render="onWaterfallRender"
                 >
                     <template #default="{ item }: { item: API.ShowPictureModelVo }">
-                        <div
+                        <RouterLink
                             class="picture-card"
-                            @click="clickPicture(item.id)"
+                            :data-picture-id="item.id"
+                            :to="{ name: 'picture-detail', params: { id: item.id } }"
+                            :aria-label="item.filename || '查看图片详情'"
                             @mousemove="handleMouseMove"
                             @mouseleave="handleMouseLeave"
                         >
@@ -174,7 +261,7 @@ const handleMouseLeave = (e: MouseEvent) => {
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                        </RouterLink>
                     </template>
                 </Waterfall>
             </div>
@@ -185,14 +272,31 @@ const handleMouseLeave = (e: MouseEvent) => {
                         <LoadingOutlined class="load-more-icon" />
                         <span>加载中...</span>
                     </div>
+                    <button v-else-if="failedPage" type="button" class="feed-action" @click="fetchData(failedPage)">
+                        加载失败，重试
+                    </button>
+                    <button v-else-if="expired" type="button" class="feed-action" @click="initializeHomeFeed({})">
+                        推荐已过期，刷新推荐
+                    </button>
                     <div v-else-if="noMore" class="load-more-indicator load-more-end">
                         <span>没有更多图片了</span>
                     </div>
+                    <button v-else type="button" class="feed-action" @click="loadMore">加载更多</button>
                 </div>
             </template>
 
             <template v-else-if="displayState === 'empty'">
-                <a-empty description="暂无数据" class="mt-20" />
+                <a-empty
+                    :description="failedPage ? '图片加载失败' : hasFilters ? '没有匹配的图片' : '暂无图片'"
+                    class="mt-20"
+                >
+                    <button v-if="failedPage" type="button" class="feed-action" @click="fetchData(failedPage)">
+                        重新加载
+                    </button>
+                    <button v-else-if="hasFilters" type="button" class="feed-action" @click="clearFilters">
+                        清空筛选
+                    </button>
+                </a-empty>
             </template>
         </div>
 

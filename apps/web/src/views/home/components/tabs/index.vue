@@ -54,17 +54,15 @@
 
 <script setup lang="ts">
 import { TagCategory } from '@/store/modules/picture/type'
-import { ref } from 'vue'
 
 defineProps<{
+    activeKey: string
     tag_category: TagCategory
 }>()
 
-const emit = defineEmits(['changeTabs'])
-const activeKey = ref('all')
+const emit = defineEmits<{ changeTabs: [key: string] }>()
 
 const changeTabs = (key: string) => {
-    activeKey.value = key
     emit('changeTabs', key)
 }
 </script>

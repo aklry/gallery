@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { pictureControllerListPictureTagCategoryV1 } from '@/api/picture'
 
-const props = defineProps<{ spaceId?: string; editable?: boolean; placeholder?: string }>()
+const props = defineProps<{ spaceId?: string; editable?: boolean; placeholder?: string; exclude?: string[] }>()
 const selected = defineModel<string[]>('value')
 const options = ref<{ value: string }[]>([])
+const availableOptions = computed(() =>
+    props.exclude?.length ? options.value.filter(option => !props.exclude!.includes(option.value)) : options.value
+)
+const selectRef = ref<{ focus: () => void }>()
+defineExpose({ focus: () => selectRef.value?.focus() })
+
 const loading = ref(false)
 let revision = 0
 let timer: ReturnType<typeof setTimeout>
@@ -42,8 +48,9 @@ onBeforeUnmount(() => {
 
 <template>
     <a-select
+        ref="selectRef"
         v-model:value="selected"
-        :options="options"
+        :options="availableOptions"
         :mode="editable ? 'tags' : 'multiple'"
         :placeholder="placeholder"
         :loading="loading"

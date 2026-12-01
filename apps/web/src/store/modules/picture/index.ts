@@ -11,7 +11,7 @@ const usePictureStore = defineStore('picture', () => {
     })
     const tag_category_loaded = ref(false)
     const getTagCategory = createTagCategoryRequestController(
-        pictureControllerListPictureTagCategoryV1,
+        () => pictureControllerListPictureTagCategoryV1({ cancelOnRouteChange: false }),
         {
             get value() {
                 return tag_category.value

@@ -97,7 +97,7 @@ import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import { getUnreadMessages } from '@/api/message'
 import { getPictureTagCategory, recommendPictures, queryPictures } from '@/api/picture'
-import type { PageRequest, PictureItem } from '@/api/types'
+import type { PageRequest, PictureItem, RecommendationPage } from '@/api/types'
 import { MESSAGE_CHANGED_EVENT } from '@/constants/api'
 import { hasUnreadMessages } from '@/pages/message/core/state'
 import { appendWaterfallItems, type WaterfallColumns } from './waterfall'
@@ -123,6 +123,10 @@ const selectedCategory = ref('')
 const activeTab = ref<string>('')
 
 const columns = ref<WaterfallColumns>(createEmptyColumns())
+let feedId: string | undefined
+let cursor: number | undefined
+let generation = 0
+const feedEnded = ref(false)
 const currentPage = ref(1)
 const total = ref<number | null>(null)
 const loading = ref(false)
@@ -141,7 +145,7 @@ function isImageLoaded(id: string | number) {
 
 const loadedCount = computed(() => columns.value.reduce((count, column) => count + column.length, 0))
 const hasPictures = computed(() => loadedCount.value > 0)
-const hasMore = computed(() => total.value === null || loadedCount.value < total.value)
+const hasMore = computed(() => !feedEnded.value && (total.value === null || loadedCount.value < total.value))
 const isInitialLoading = computed(() => isFirstLoad.value || (loading.value && !hasPictures.value))
 const footerText = computed(() => {
     if (loading.value) return '正在加载更多...'
@@ -155,6 +159,11 @@ function createEmptyColumns(): WaterfallColumns {
 }
 
 function resetPictureState() {
+    generation++
+    loading.value = false
+    feedId = undefined
+    cursor = undefined
+    feedEnded.value = false
     total.value = null
     currentPage.value = 1
     columns.value = createEmptyColumns()
@@ -184,6 +193,8 @@ function loadRecommendPictures(current: string, pageSize: string) {
     if (typeof recommendPictures === 'function') {
         return recommendPictures({
             current,
+            feedId,
+            cursor,
             pageSize
         })
     }
@@ -194,16 +205,17 @@ function loadRecommendPictures(current: string, pageSize: string) {
     })
 }
 
-async function loadPictures(reset = false) {
+async function loadPictures(reset = false): Promise<void> {
     if (loading.value) return
     if (!reset && !hasMore.value) return
 
     loading.value = true
     loadError.value = ''
+    const requestGeneration = generation
     const nextPage = reset ? 1 : currentPage.value
 
     try {
-        let result
+        let result: RecommendationPage
         if (selectedCategory.value) {
             result = await queryPictures({
                 current: String(nextPage),
@@ -213,12 +225,23 @@ async function loadPictures(reset = false) {
         } else {
             result = await loadRecommendPictures(String(nextPage), String(PAGE_SIZE))
         }
+        if (requestGeneration !== generation) return
+        if (result.expired) {
+            resetPictureState()
+            return await loadPictures(true)
+        }
+        if (result.feedId) {
+            feedId = result.feedId
+            cursor = result.nextCursor ?? undefined
+            feedEnded.value = result.nextCursor === null
+        }
         const pictures = Array.isArray(result.list) ? result.list : []
 
         total.value = Number(result.total || 0)
         columns.value = appendWaterfallItems(pictures, reset ? createEmptyColumns() : columns.value, COLUMN_WIDTH_RPX)
         currentPage.value = nextPage + 1
     } catch (error) {
+        if (requestGeneration !== generation) return
         loadError.value = getErrorMessage(error)
         if (hasPictures.value) {
             uni.showToast({
@@ -227,8 +250,8 @@ async function loadPictures(reset = false) {
             })
         }
     } finally {
-        loading.value = false
-        if (isFirstLoad.value) {
+        if (requestGeneration === generation) {
+            loading.value = false
             isFirstLoad.value = false
         }
     }

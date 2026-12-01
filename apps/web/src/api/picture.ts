@@ -263,14 +263,17 @@ export async function pictureControllerRecommendPicturesV1(
     body: API.RecommendPictureDto,
     options?: { [key: string]: any }
 ) {
-    return ryRequest.request<API.ShowPictureVo>('/api/v1/picture/recommend', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        data: body,
-        ...(options || {})
-    })
+    return ryRequest.request<Omit<API.ShowPictureVo, 'data'> & { data: API.RecommendPicturePage }>(
+        '/api/v1/picture/recommend',
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            data: body,
+            ...(options || {})
+        }
+    )
 }
 
 /** 审核图片(管理员) POST /api/v1/picture/review */
@@ -385,5 +388,13 @@ export async function pictureControllerRecordPictureViewV1(
         },
         data: body,
         ...(options || {})
+    })
+}
+
+export function recordHomeExposures(feedId: string, pictureIds: string[]) {
+    return ryRequest.request('/api/v1/picture/recommend/exposures', {
+        method: 'POST',
+        data: { feedId, pictureIds },
+        cancelOnRouteChange: false
     })
 }
