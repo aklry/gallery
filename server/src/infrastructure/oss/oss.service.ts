@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import OSS = require('ali-oss')
 import { isValidUrl } from '@shared/utils'
 import { extname } from 'node:path'
@@ -136,6 +136,17 @@ export class OssService {
         } catch (error) {
             console.log(error)
             throw new BusinessException(BusinessStatus.OPERATION_ERROR.message, BusinessStatus.OPERATION_ERROR.code)
+        }
+    }
+
+    async discardUploads(files: UploadPictureVoModel[]) {
+        const urls = files.flatMap(file => [file.url, file.thumbnailUrl]).filter(Boolean)
+        const keys = [...new Set(urls.map(url => this.getOssPathFromUrl(url)))]
+        if (!keys.length) return
+        try {
+            await this.ossClient.deleteMulti(keys)
+        } catch (error) {
+            Logger.warn(`清理未入库的上传文件失败: ${keys.join(', ')}`, OssService.name)
         }
     }
 

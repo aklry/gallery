@@ -1186,35 +1186,72 @@ export class PictureService {
             throw new BusinessException('图片不存在', BusinessStatus.OPERATION_ERROR.code)
         }
         await this.checkPictureAuth(user, oldPicture, SpaceUserPermissionConstant.PICTURE_DELETE)
-        const result = await this.prismaService.picture.delete({
-            where: { id }
-        })
-        if (!result) {
-            throw new BusinessException('图片删除失败', BusinessStatus.OPERATION_ERROR.code)
+        return this.removePictures([id])
+    }
+
+    private async changeSpaceUsage(tx: Prisma.TransactionClient, id: string, countDelta: bigint, sizeDelta: bigint) {
+        const [space] = await tx.$queryRaw<
+            Array<{ totalCount: bigint; totalSize: bigint; maxCount: bigint; maxSize: bigint }>
+        >`
+            SELECT totalCount, totalSize, maxCount, maxSize FROM space WHERE id = ${id} AND isDelete = 0 FOR UPDATE
+        `
+        if (!space) throw new BusinessException('空间不存在', BusinessStatus.PARAMS_ERROR.code)
+        const totalCount = (space.totalCount ?? 0n) + countDelta
+        const totalSize = (space.totalSize ?? 0n) + sizeDelta
+        if (countDelta > 0n && totalCount > (space.maxCount ?? 0n)) {
+            throw new BusinessException('空间图片数量已达上限', BusinessStatus.OPERATION_ERROR.code)
         }
-        const spaceId = oldPicture.spaceId
-        if (spaceId) {
-            this.prismaService.$transaction(async prisma => {
-                const space = await prisma.space.update({
-                    where: {
-                        id: spaceId
-                    },
-                    data: {
-                        totalCount: {
-                            decrement: 1
-                        },
-                        totalSize: {
-                            decrement: BigInt(oldPicture.picSize)
-                        }
-                    }
-                })
-                if (!space) {
-                    throw new BusinessException('空间更新失败', BusinessStatus.OPERATION_ERROR.code)
+        if (sizeDelta > 0n && totalSize > (space.maxSize ?? 0n)) {
+            throw new BusinessException('空间剩余容量不足', BusinessStatus.OPERATION_ERROR.code)
+        }
+        await tx.space.update({ where: { id }, data: { totalCount, totalSize } })
+    }
+
+    private async removePictures(ids: string[]) {
+        if (!ids.length) throw new BusinessException('图片不存在', BusinessStatus.OPERATION_ERROR.code)
+        await this.prismaService.$transaction(
+            async tx => {
+                const pictures = await tx.$queryRaw<Array<{ id: string; spaceId: string | null; picSize: bigint }>>`
+                SELECT id, spaceId, picSize FROM picture WHERE id IN (${Prisma.join(ids)}) AND isDelete = 0
+                ORDER BY id FOR UPDATE
+            `
+                if (!pictures.length) throw new BusinessException('图片不存在', BusinessStatus.OPERATION_ERROR.code)
+                const usage = new Map<string, { count: bigint; size: bigint }>()
+                for (const picture of pictures) {
+                    if (!picture.spaceId) continue
+                    const delta = usage.get(picture.spaceId) ?? { count: 0n, size: 0n }
+                    delta.count++
+                    delta.size += picture.picSize
+                    usage.set(picture.spaceId, delta)
                 }
-            })
-        }
-        this.redisCacheService.clear()
+                for (const id of [...usage.keys()].sort()) {
+                    const delta = usage.get(id)
+                    await this.changeSpaceUsage(tx, id, -delta.count, -delta.size)
+                }
+                await tx.picture.updateMany({
+                    where: { id: { in: pictures.map(picture => picture.id) }, isDelete: 0 },
+                    data: { isDelete: 1 }
+                })
+            },
+            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+        )
+        await this.redisCacheService.clear()
         return true
+    }
+
+    private async saveUploadedPictures<T>(
+        files: UploadPictureVoModel[],
+        save: (tx: Prisma.TransactionClient) => Promise<T>
+    ) {
+        try {
+            return await this.prismaService.$transaction(save, {
+                isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted
+            })
+        } catch (error) {
+            // A business rejection inside the callback rolls back all picture writes.
+            if (error instanceof BusinessException) await this.ossService.discardUploads(files)
+            throw error
+        }
     }
 
     async uploadFile(
@@ -1234,141 +1271,54 @@ export class PictureService {
             throw new BusinessException('用户未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
         }
         let spaceId = uploadPictureDto?.spaceId
-        if (spaceId) {
-            const space = await this.spaceService.getById(spaceId)
-            if (!space) {
-                throw new BusinessException('空间不存在', BusinessStatus.PARAMS_ERROR.code)
+        const pictureId = uploadPictureDto?.id
+        if (pictureId) {
+            const old = await this.prismaService.picture.findFirst({ where: { id: pictureId, isDelete: 0 } })
+            if (!old) throw new BusinessException('图片不存在', BusinessStatus.OPERATION_ERROR.code)
+            if (spaceId && old.spaceId !== spaceId) {
+                throw new BusinessException('图片空间不匹配', BusinessStatus.OPERATION_ERROR.code)
             }
-            // if (space.userId !== user.id) {
-            //     throw new BusinessException('仅限本人空间使用', BusinessStatus.NOT_AUTH_ERROR.code)
-            // }
-            if (space.totalCount >= space.maxCount) {
-                throw new BusinessException('空间已满', BusinessStatus.OPERATION_ERROR.code)
-            }
-            if (space.totalSize >= space.maxSize) {
-                throw new BusinessException('空间条数不足', BusinessStatus.OPERATION_ERROR.code)
-            }
-        }
-        let pictureId: string | undefined = undefined
-        let oldPicture: Picture | undefined = undefined
-        if (uploadPictureDto && uploadPictureDto.id) {
-            pictureId = uploadPictureDto.id
-            // 判断图片是否存在
-            oldPicture = await this.prismaService.picture.findUnique({
-                where: {
-                    id: pictureId
-                }
-            })
-            if (!oldPicture) {
-                throw new BusinessException('图片不存在', BusinessStatus.OPERATION_ERROR.code)
-            }
-            if (!spaceId) {
-                if (oldPicture.spaceId) {
-                    spaceId = oldPicture.spaceId
-                }
-            } else {
-                if (oldPicture.spaceId !== spaceId) {
-                    throw new BusinessException('图片空间不匹配', BusinessStatus.OPERATION_ERROR.code)
-                }
-            }
-            // if (oldPicture.userId !== user.id && user.userRole !== UserRole.ADMIN) {
-            //     throw new BusinessException('仅限本人或管理员修改', BusinessStatus.OPERATION_ERROR.code)
-            // }
+            spaceId = old.spaceId
         }
         // 上传图片
         const name = typeof file === 'string' ? file : file.originalname
         const buffer = typeof file === 'string' ? null : file.buffer
         const ossResult = await this.ossService.uploadFile(name, buffer, spaceId ? 'space' : 'public')
-        const reviewStatus = user.userRole === UserRole.ADMIN ? 1 : 0
-        const reviewTime = user.userRole === UserRole.ADMIN ? new Date() : undefined
-        let picture: Picture
-        let tags: string[] = [] // 初始化为空数组防卫
-        if (pictureId) {
-            picture = await this.prismaService.picture.update({
-                where: {
-                    id: pictureId
-                },
-                data: {
-                    url: ossResult.url,
-                    picScale: ossResult.picScale,
-                    picSize: BigInt(ossResult.fileSize),
-                    picFormat: ossResult.format,
-                    picWidth: Number(ossResult.width),
-                    picHeight: Number(ossResult.height),
-                    picColor: ossResult.color,
-                    name: ossResult.filename,
-                    editTime: new Date(),
-                    userId: user?.id || '',
-                    spaceId,
-                    reviewStatus,
-                    reviewTime,
-                    thumbnailUrl: ossResult.thumbnailUrl
-                    // 移除了 tags: '' 的手误，防止破坏已有标签数据库
-                }
-            })
-            // 补充回原有的 Tags 到返回对象中防止前端解析失败
-            try {
-                if (picture.tags) {
-                    tags = JSON.parse(picture.tags)
-                }
-            } catch (e) {
-                tags = []
-            }
-        } else {
-            const tags: string[] = [] // 移除原来调用 AI 和将 tags 入库的代码，将提取过程交由前端手动触发
-
-            picture = await this.prismaService.picture.create({
-                data: {
-                    url: ossResult.url,
-                    picScale: ossResult.picScale,
-                    picSize: BigInt(ossResult.fileSize),
-                    picFormat: ossResult.format,
-                    picWidth: Number(ossResult.width),
-                    picHeight: Number(ossResult.height),
-                    picColor: ossResult.color,
-                    name: ossResult.filename,
-                    userId: user?.id || '',
-                    spaceId,
-                    tags: JSON.stringify(tags),
-                    category: '',
-                    introduction: '',
-                    thumbnailUrl: ossResult.thumbnailUrl
-                }
-            })
+        const data = {
+            url: ossResult.url,
+            picScale: ossResult.picScale,
+            picSize: BigInt(ossResult.fileSize),
+            picFormat: ossResult.format,
+            picWidth: Number(ossResult.width),
+            picHeight: Number(ossResult.height),
+            picColor: ossResult.color,
+            name: ossResult.filename,
+            userId: user.id,
+            spaceId,
+            thumbnailUrl: ossResult.thumbnailUrl
         }
-        if (!picture) {
-            throw new BusinessException('图片上传失败', BusinessStatus.OPERATION_ERROR.code)
-        }
-        if (spaceId) {
-            const oldSpace = await this.prismaService.space.findUnique({ where: { id: spaceId } })
-            if (!oldSpace) {
-                throw new BusinessException('空间不存在', BusinessStatus.PARAMS_ERROR.code)
-            }
-            await this.prismaService.$transaction(async prisma => {
-                const space = await prisma.space.update({
-                    where: {
-                        id: spaceId
-                    },
+        const picture = await this.saveUploadedPictures([ossResult], async tx => {
+            if (pictureId) {
+                const [old] = await tx.$queryRaw<Array<{ picSize: bigint; spaceId: string | null }>>`
+                    SELECT picSize, spaceId FROM picture WHERE id = ${pictureId} AND isDelete = 0 FOR UPDATE
+                `
+                if (!old || old.spaceId !== spaceId) {
+                    throw new BusinessException('图片已变更，请刷新后重试', BusinessStatus.OPERATION_ERROR.code)
+                }
+                if (spaceId) await this.changeSpaceUsage(tx, spaceId, 0n, data.picSize - old.picSize)
+                return tx.picture.update({
+                    where: { id: pictureId },
                     data: {
-                        totalCount: pictureId
-                            ? oldSpace.totalCount
-                            : {
-                                  increment: 1
-                              },
-                        totalSize: pictureId
-                            ? {
-                                  set: oldSpace.totalSize - BigInt(oldPicture.picSize) + BigInt(picture.picSize)
-                              }
-                            : {
-                                  increment: BigInt(picture.picSize)
-                              }
+                        ...data,
+                        editTime: new Date(),
+                        reviewStatus: user.userRole === UserRole.ADMIN ? 1 : 0,
+                        reviewTime: user.userRole === UserRole.ADMIN ? new Date() : undefined
                     }
                 })
-                if (!space) {
-                    throw new BusinessException('空间更新失败', BusinessStatus.OPERATION_ERROR.code)
-                }
-            })
-        }
+            }
+            if (spaceId) await this.changeSpaceUsage(tx, spaceId, 1n, data.picSize)
+            return tx.picture.create({ data: { ...data, tags: '[]', category: '', introduction: '' } })
+        })
         return {
             id: picture.id,
             url: picture.url,
@@ -1529,7 +1479,11 @@ export class PictureService {
             throw new BusinessException('用户未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
         }
         if (!picture.length) return
-        await this.prismaService.$transaction(async tx => {
+        await this.saveUploadedPictures(picture, async tx => {
+            if (spaceId) {
+                const size = picture.reduce((sum, item) => sum + BigInt(item.fileSize), 0n)
+                await this.changeSpaceUsage(tx, spaceId, BigInt(picture.length), size)
+            }
             const defaultTag = await tx.tag.upsert({
                 where: { tagName: '默认' },
                 create: { tagName: '默认', userId: user.id },
@@ -1621,13 +1575,7 @@ export class PictureService {
     }
 
     async deletePictureById(id: string) {
-        const result = await this.prismaService.picture.delete({
-            where: { id }
-        })
-        if (!result) {
-            throw new BusinessException('图片删除失败', BusinessStatus.OPERATION_ERROR.code)
-        }
-        return true
+        return this.removePictures([id])
     }
 
     async hardDeleteDeletedPicturesByIds(ids: string[]) {
@@ -1656,17 +1604,7 @@ export class PictureService {
         for (const picture of oldPicture) {
             await this.checkPictureAuth(user, picture, SpaceUserPermissionConstant.PICTURE_DELETE)
         }
-        const result = await this.prismaService.picture.deleteMany({
-            where: {
-                id: {
-                    in: deleteBatchPictureDto.ids
-                }
-            }
-        })
-        if (result.count === 0) {
-            throw new BusinessException('图片删除失败', BusinessStatus.OPERATION_ERROR.code)
-        }
-        return true
+        return this.removePictures(oldPicture.map(picture => picture.id))
     }
 
     async getPictureByKeywords(keywords: string, count: number) {

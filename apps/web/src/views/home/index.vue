@@ -49,7 +49,7 @@ const {
     scrollToTop
 } = useHomeHooks(containerRef, sentinelRef)
 
-const observeCards = useHomeExposures(
+const vHomeExposure = useHomeExposures(
     containerRef,
     computed(() => (route.name === 'home' && waterfallReady.value ? feedId.value : undefined))
 )
@@ -102,7 +102,6 @@ const onWaterfallRender = async () => {
         containerRef.value.scrollTop = savedScrollTop
         savedScrollTop = undefined
     }
-    observeCards()
     void fillViewport()
 }
 
@@ -220,7 +219,7 @@ const handleMouseLeave = (e: MouseEvent) => {
                     <template #default="{ item }: { item: API.ShowPictureModelVo }">
                         <RouterLink
                             class="picture-card"
-                            :data-picture-id="item.id"
+                            v-home-exposure="item.id"
                             :to="{ name: 'picture-detail', params: { id: item.id } }"
                             :aria-label="item.filename || '查看图片详情'"
                             @mousemove="handleMouseMove"

@@ -79,13 +79,13 @@ export class AnalyzeService {
     fillAnalyzeConditionByQuery(spaceAnalyzeDto: SpaceAnalyzeDto) {
         const { spaceId, queryPublic, queryAll } = spaceAnalyzeDto
         if (queryAll) {
-            return ''
+            return Prisma.empty
         }
         if (queryPublic) {
-            return ' and spaceId is null'
+            return Prisma.sql`AND spaceId IS NULL`
         }
         if (spaceId) {
-            return ` and spaceId = '${spaceId}'`
+            return Prisma.sql`AND spaceId = ${spaceId}`
         }
         throw new BusinessException('未指定查询范围', BusinessStatus.PARAMS_ERROR.code)
     }
@@ -98,20 +98,19 @@ export class AnalyzeService {
             if (user.userRole !== UserRole.ADMIN) {
                 throw new BusinessException('无权访问空间', BusinessStatus.NOT_AUTH_ERROR.code)
             }
-            const where: Prisma.pictureWhereInput = {}
+            const where: Prisma.pictureWhereInput = { isDelete: 0 }
             if (!queryAll) {
                 where.spaceId = {
                     equals: null
                 }
             }
-            const result = await this.prismaService.picture.findMany({
+            const result = await this.prismaService.picture.aggregate({
                 where,
-                select: {
-                    picSize: true
-                }
+                _count: true,
+                _sum: { picSize: true }
             })
-            const usedCount = BigInt(result.length)
-            const usedSize = result.reduce((a, b) => a + b.picSize, BigInt(0))
+            const usedCount = BigInt(result._count)
+            const usedSize = result._sum.picSize ?? 0n
             return {
                 usedCount,
                 usedSize,
@@ -149,7 +148,7 @@ export class AnalyzeService {
 
     async getSpaceCategoryAnalyze(spaceCategoryAnalyzeDto: SpaceCategoryAnalyzeDto, user: LoginVoModel) {
         await this.checkSpaceAnalyzeAuth(spaceCategoryAnalyzeDto, user)
-        const where: Prisma.pictureWhereInput = {}
+        const where: Prisma.pictureWhereInput = { isDelete: 0 }
         this.fillAnalyzeCondition(spaceCategoryAnalyzeDto, where)
         const result = await this.prismaService.picture.groupBy({
             by: ['category'],
@@ -175,7 +174,7 @@ export class AnalyzeService {
 
     async getSpaceTagAnalyze(spaceTagAnalyzeDto: SpaceTagAnalyzeDto, user: LoginVoModel) {
         await this.checkSpaceAnalyzeAuth(spaceTagAnalyzeDto, user)
-        const where: Prisma.pictureWhereInput = {}
+        const where: Prisma.pictureWhereInput = { isDelete: 0 }
         this.fillAnalyzeCondition(spaceTagAnalyzeDto, where)
         const tagsList = await this.prismaService.picture.findMany({
             where,
@@ -210,66 +209,40 @@ export class AnalyzeService {
 
     async getSpaceSizeAnalyze(spaceSizeAnalyzeDto: SpaceSizeAnalyzeDto, user: LoginVoModel) {
         await this.checkSpaceAnalyzeAuth(spaceSizeAnalyzeDto, user)
-        const where: Prisma.pictureWhereInput = {}
-        this.fillAnalyzeCondition(spaceSizeAnalyzeDto, where)
-        const picSizeList = await this.prismaService.picture.findMany({
-            select: {
-                picSize: true
-            },
-            where
-        })
-        const result = picSizeList.map(item => item.picSize)
-        const map = new Map<string, number>()
-        map.set('<100KB', result.filter(item => item < 100 * 1024).length)
-        map.set('100kb-500KB', result.filter(item => item >= 100 * 1024 && item < 500 * 1024).length)
-        map.set('500kb-1MB', result.filter(item => item >= 500 * 1024 && item < 1024 * 1024).length)
-        map.set('>1MB', result.filter(item => item >= 1024 * 1024).length)
-        return Array.from(map).map(item => {
-            const [key, value] = item
-            return {
-                sizeRange: key,
-                count: value
-            } as SpaceSizeModelVo
-        })
+        const scope = this.fillAnalyzeConditionByQuery(spaceSizeAnalyzeDto)
+        const groups = await this.prismaService.$queryRaw<Array<{ bucket: number; count: bigint }>>`
+            SELECT CASE WHEN picSize < 102400 THEN 0
+                        WHEN picSize < 512000 THEN 1
+                        WHEN picSize < 1048576 THEN 2 ELSE 3 END AS bucket,
+                   COUNT(*) AS count
+            FROM picture WHERE isDelete = 0 ${scope}
+            GROUP BY bucket
+        `
+        const counts = new Map(groups.map(row => [Number(row.bucket), Number(row.count)]))
+        return ['<100KB', '100kb-500KB', '500kb-1MB', '>1MB'].map(
+            (sizeRange, index): SpaceSizeModelVo => ({
+                sizeRange,
+                count: counts.get(index) ?? 0
+            })
+        )
     }
 
     async getSpaceUserAnalyze(spaceUserAnalyzeDto: SpaceUserAnalyzeDto, user: LoginVoModel) {
         const { userId, timeDimension } = spaceUserAnalyzeDto
         await this.checkSpaceAnalyzeAuth(spaceUserAnalyzeDto, user)
-        let query = ''
-        const queryCondition = this.fillAnalyzeConditionByQuery(spaceUserAnalyzeDto)
-        switch (timeDimension) {
-            case 'day':
-                query = `
-                    SELECT DATE_FORMAT(createTime, '%Y-%m-%d') AS period, COUNT(*) AS count
-                    FROM picture
-                    WHERE userId = '${userId}' ${queryCondition}
-                    GROUP BY period
-                    ORDER BY period ASC
-                `
-                break
-            case 'month':
-                query = `
-                    SELECT DATE_FORMAT(createTime, '%Y-%m') AS period, COUNT(*) AS count
-                    FROM picture
-                    WHERE userId = '${userId}' ${queryCondition}
-                    group by period
-                    ORDER BY period ASC
-                `
-                break
-            case 'week':
-                query = `
-                    select YEARWEEK(createTime) AS period, COUNT(*) AS count
-                    from picture
-                    where userId = '${userId}' ${queryCondition}
-                    group by period
-                    order by period asc
-                `
-                break
-            default:
-                throw new BusinessException('不支持的时间维度', BusinessStatus.PARAMS_ERROR.code)
-        }
-        const result = (await this.prismaService.$queryRawUnsafe(query)) as Array<{ period: string; count: bigint }>
+        const periods = new Map([
+            ['day', Prisma.sql`DATE_FORMAT(createTime, '%Y-%m-%d')`],
+            ['month', Prisma.sql`DATE_FORMAT(createTime, '%Y-%m')`],
+            ['week', Prisma.sql`YEARWEEK(createTime)`]
+        ])
+        const period = periods.get(timeDimension)
+        if (!period) throw new BusinessException('不支持的时间维度', BusinessStatus.PARAMS_ERROR.code)
+        const scope = this.fillAnalyzeConditionByQuery(spaceUserAnalyzeDto)
+        const result = await this.prismaService.$queryRaw<Array<{ period: string; count: bigint }>>`
+            SELECT ${period} AS period, COUNT(*) AS count FROM picture
+            WHERE isDelete = 0 AND userId = ${userId} ${scope}
+            GROUP BY period ORDER BY period ASC
+        `
         return result.map(item => ({
             period: item.period,
             count: Number(item.count)

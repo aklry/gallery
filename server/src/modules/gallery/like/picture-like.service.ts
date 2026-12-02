@@ -25,72 +25,30 @@ export class PictureLikeService {
         const now = new Date()
         const willActive = status === UserActionStatus.ACTIVE
 
-        const existing = await this.prisma.picture_like.findFirst({
-            where: {
-                pictureId,
-                userId,
-                isDelete: {
-                    in: [0, 1]
-                }
-            }
+        await this.prisma.$transaction(async tx => {
+            // Serialize changes to the same picture before reading its interaction state.
+            const [picture] = await tx.$queryRaw<Array<{ likeNumber: number | null }>>`
+                SELECT likeNumber FROM picture WHERE id = ${pictureId} AND isDelete = 0 FOR UPDATE
+            `
+            if (!picture && !willActive) return
+            if (!picture) throw new BusinessException('图片不存在', BusinessStatus.OPERATION_ERROR.code)
+            const existing = await tx.picture_like.findFirst({ where: { pictureId, userId, isDelete: { in: [0, 1] } } })
+            const wasActive = existing?.status === UserActionStatus.ACTIVE && existing.isDelete === 0
+            if (wasActive === willActive) return
+            const state = { status, isDelete: willActive ? 0 : 1, updateTime: now }
+            await tx.picture_like.upsert({
+                where: { pictureId_userId: { pictureId, userId } },
+                create: { pictureId, userId, ...state },
+                update: state
+            })
+            const count =
+                picture.likeNumber === null
+                    ? await tx.picture_like.count({
+                          where: { pictureId, status: UserActionStatus.ACTIVE, isDelete: 0 }
+                      })
+                    : picture.likeNumber + (willActive ? 1 : -1)
+            await tx.picture.update({ where: { id: pictureId }, data: { likeNumber: count } })
         })
-
-        const wasActive = !!existing && existing.status === UserActionStatus.ACTIVE && existing.isDelete === 0
-        const nextIsDelete = willActive ? 0 : 1
-        const increment = !wasActive && willActive ? 1 : wasActive && !willActive ? -1 : 0
-
-        if (!existing && !willActive) {
-            return this.response.success(false, '取消点赞成功')
-        }
-
-        const operations = []
-
-        if (!existing) {
-            operations.push(
-                this.prisma.picture_like.create({
-                    data: {
-                        pictureId,
-                        userId,
-                        status,
-                        isDelete: nextIsDelete,
-                        createTime: now,
-                        updateTime: now
-                    }
-                })
-            )
-        } else if (existing.status !== status || existing.isDelete !== nextIsDelete) {
-            operations.push(
-                this.prisma.picture_like.update({
-                    where: {
-                        id: existing.id
-                    },
-                    data: {
-                        status,
-                        isDelete: nextIsDelete,
-                        updateTime: now
-                    }
-                })
-            )
-        }
-
-        if (increment !== 0) {
-            operations.push(
-                this.prisma.picture.update({
-                    where: {
-                        id: pictureId
-                    },
-                    data: {
-                        likeNumber: {
-                            increment
-                        }
-                    }
-                })
-            )
-        }
-
-        if (operations.length > 0) {
-            await this.prisma.$transaction(operations)
-        }
 
         return this.response.success(willActive, willActive ? '点赞成功' : '取消点赞成功')
     }

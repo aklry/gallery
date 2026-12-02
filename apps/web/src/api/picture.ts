@@ -391,10 +391,11 @@ export async function pictureControllerRecordPictureViewV1(
     })
 }
 
-export function recordHomeExposures(feedId: string, pictureIds: string[]) {
-    return ryRequest.request('/api/v1/picture/recommend/exposures', {
+export async function recordHomeExposures(feedId: string, pictureIds: string[]) {
+    const result = await ryRequest.request<{ code: number; message: string }>('/api/v1/picture/recommend/exposures', {
         method: 'POST',
         data: { feedId, pictureIds },
         cancelOnRouteChange: false
     })
+    if (result.code !== 1) throw new Error(result.message)
 }
