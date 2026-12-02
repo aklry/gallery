@@ -7,6 +7,7 @@ export interface AppTabBarItem {
     iconPath?: string
     selectedIconPath?: string
     text?: string
+    raisedLabel?: string
     openType?: AppTabBarOpenType
 }
 
@@ -24,6 +25,18 @@ const baseList: AppTabBarItem[] = [
         iconPath: '/static/home.png',
         selectedIconPath: '/static/home_active.png',
         text: '首页',
+        openType: 'switchTab'
+    },
+    {
+        pagePath: '/pages/space/index',
+        iconPath: '/static/space.png',
+        selectedIconPath: '/static/space_active.png',
+        text: '空间',
+        openType: 'switchTab'
+    },
+    {
+        pagePath: '/pages/picture/publish/index',
+        raisedLabel: '发布图片',
         openType: 'switchTab'
     },
     {

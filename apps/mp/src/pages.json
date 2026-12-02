@@ -4,7 +4,8 @@
             "path": "pages/index/index",
             "style": {
                 "navigationBarTitleText": "首页",
-                "enablePullDownRefresh": true
+                "enablePullDownRefresh": true,
+                "onReachBottomDistance": 600
             }
         },
         {
@@ -39,6 +40,12 @@
             }
         },
         {
+            "path": "pages/picture/publish/index",
+            "style": {
+                "navigationBarTitleText": "发布图片"
+            }
+        },
+        {
             "path": "pages/search/index",
             "style": {
                 "navigationBarTitleText": "搜索"
@@ -68,6 +75,24 @@
             "style": {
                 "navigationBarTitleText": "关于图库"
             }
+        },
+        {
+            "path": "pages/space/index",
+            "style": {
+                "navigationBarTitleText": "空间"
+            }
+        },
+        {
+            "path": "pages/space/detail",
+            "style": {
+                "navigationBarTitleText": "空间相册"
+            }
+        },
+        {
+            "path": "pages/space/invite",
+            "style": {
+                "navigationBarTitleText": "空间邀请"
+            }
         }
     ],
     "tabBar": {
@@ -81,6 +106,18 @@
                 "text": "首页",
                 "iconPath": "static/home.png",
                 "selectedIconPath": "static/home_active.png"
+            },
+            {
+                "pagePath": "pages/space/index",
+                "text": "空间",
+                "iconPath": "static/space.png",
+                "selectedIconPath": "static/space_active.png"
+            },
+            {
+                "pagePath": "pages/picture/publish/index",
+                "text": "",
+                "iconPath": "static/publish.png",
+                "selectedIconPath": "static/publish_active.png"
             },
             {
                 "pagePath": "pages/user/index",

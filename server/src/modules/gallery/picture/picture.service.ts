@@ -31,6 +31,7 @@ import {
     AiExpandPictureDto,
     DeleteBatchPictureDto
 } from './dto'
+import type { PublishPictureDto } from './dto/publish-picture.dto'
 import { AiService } from '@infra/ai/ai.service'
 import { SpaceUserAuthManager } from '@identity/permission/SpaceUserAuthManager'
 import { SpaceUserPermissionConstant } from '@identity/permission/SpaceUserPermissionConstant'
@@ -1257,7 +1258,8 @@ export class PictureService {
     async uploadFile(
         file: Express.Multer.File | string,
         req: Request,
-        uploadPictureDto?: UploadPictureDto | UploadPictureUrlDto
+        uploadPictureDto?: UploadPictureDto | UploadPictureUrlDto,
+        publication?: PublishPictureDto
     ) {
         if (typeof file === 'string') {
             if (file.length > 1024) {
@@ -1270,6 +1272,16 @@ export class PictureService {
         if (!user) {
             throw new BusinessException('用户未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
         }
+        const submissionId = publication
+            ? 'mp_' +
+              createHash('sha256')
+                  .update(JSON.stringify([user.id, publication.submissionKey]))
+                  .digest('hex')
+            : undefined
+        if (submissionId) {
+            const existing = await this.prismaService.picture.findUnique({ where: { id: submissionId } })
+            if (existing) return this.getUploadResult(existing)
+        }
         let spaceId = uploadPictureDto?.spaceId
         const pictureId = uploadPictureDto?.id
         if (pictureId) {
@@ -1279,6 +1291,9 @@ export class PictureService {
                 throw new BusinessException('图片空间不匹配', BusinessStatus.OPERATION_ERROR.code)
             }
             spaceId = old.spaceId
+        }
+        if (spaceId) {
+            await this.ensureSpacePermission(spaceId, user, SpaceUserPermissionConstant.PICTURE_UPLOAD)
         }
         // 上传图片
         const name = typeof file === 'string' ? file : file.originalname
@@ -1317,8 +1332,38 @@ export class PictureService {
                 })
             }
             if (spaceId) await this.changeSpaceUsage(tx, spaceId, 1n, data.picSize)
-            return tx.picture.create({ data: { ...data, tags: '[]', category: '', introduction: '' } })
+            if (!publication) {
+                return tx.picture.create({ data: { ...data, tags: '[]', category: '', introduction: '' } })
+            }
+
+            const names = publication.tags?.split(/[,，、]+/).filter(tag => tag.trim()) ?? []
+            const { tags, PictureTags } = await this.tagService.pictureTagData(tx, names, user.id)
+            return tx.picture.create({
+                data: {
+                    ...data,
+                    id: submissionId,
+                    name: publication.name.trim(),
+                    category: publication.category.trim(),
+                    introduction: publication.introduction?.trim() ?? '',
+                    tags,
+                    PictureTags: PictureTags.createMany ? { createMany: PictureTags.createMany } : undefined,
+                    reviewStatus: 0
+                }
+            })
+        }).catch(async error => {
+            if (!submissionId || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+                throw error
+            }
+
+            const existing = await this.prismaService.picture.findUnique({ where: { id: submissionId } })
+            if (!existing) throw error
+            await this.ossService.discardUploads([ossResult])
+            return existing
         })
+        return this.getUploadResult(picture)
+    }
+
+    private getUploadResult(picture: Prisma.pictureGetPayload<object>): UploadPictureVoModel {
         return {
             id: picture.id,
             url: picture.url,

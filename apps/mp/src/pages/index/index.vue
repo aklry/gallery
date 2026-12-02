@@ -21,13 +21,16 @@
             <wd-tab v-for="category in categories" :key="category" :title="category" :name="category" />
         </wd-tabs>
 
-        <view v-if="isInitialLoading" class="state loading-state">
-            <view class="modern-loader">
-                <view class="loader-circle loader-circle--1"></view>
-                <view class="loader-circle loader-circle--2"></view>
-                <view class="loader-circle loader-circle--3"></view>
+        <view v-if="isInitialLoading" class="waterfall skeleton" aria-label="正在加载图片">
+            <view v-for="(heights, columnIndex) in skeletonColumns" :key="columnIndex" class="waterfall__column">
+                <view v-for="height in heights" :key="height" class="picture-card" aria-hidden="true">
+                    <view class="skeleton__image shimmer" :style="{ height: height + 'rpx' }" />
+                    <view class="skeleton__body">
+                        <view class="skeleton__line" />
+                        <view class="skeleton__line skeleton__line--short" />
+                    </view>
+                </view>
             </view>
-            <text class="state__text">正在发现美图...</text>
         </view>
 
         <view v-else-if="!hasPictures" class="state empty-state">
@@ -53,13 +56,29 @@
                                     : '100%'
                         }"
                     >
-                        <view v-if="!isImageLoaded(item.picture.id)" class="picture-card__image-placeholder" />
-                        <image
-                            class="picture-card__image"
-                            :src="getImageUrl(item.picture)"
-                            lazy-load
-                            @load="onImageLoad(item.picture.id)"
-                        />
+                        <view
+                            v-if="imageStates[item.picture.id]?.status === 'failed'"
+                            class="picture-card__image-error"
+                        >
+                            图片暂不可用
+                        </view>
+                        <template v-else>
+                            <view
+                                v-if="imageStates[item.picture.id]?.status !== 'loaded'"
+                                class="picture-card__image-placeholder shimmer"
+                            />
+                            <image
+                                class="picture-card__image"
+                                :class="{
+                                    'picture-card__image--loaded': imageStates[item.picture.id]?.status === 'loaded'
+                                }"
+                                :src="getImageUrl(item.picture)"
+                                mode="aspectFill"
+                                lazy-load
+                                @load="onImageLoad(item.picture.id)"
+                                @error="onImageError(item.picture)"
+                            />
+                        </template>
                     </view>
                     <view class="picture-card__body">
                         <text class="picture-card__title">{{ getPictureTitle(item.picture) }}</text>
@@ -85,6 +104,7 @@
         </view>
 
         <view v-if="hasPictures" class="footer-state" @tap="handleFooterTap">
+            <view v-if="loading" class="footer-state__spinner" aria-hidden="true" />
             <text>{{ footerText }}</text>
         </view>
 
@@ -94,7 +114,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
+import { onHide, onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import { getUnreadMessages } from '@/api/message'
 import { getPictureTagCategory, recommendPictures, queryPictures } from '@/api/picture'
 import type { PageRequest, PictureItem, RecommendationPage } from '@/api/types'
@@ -113,6 +133,13 @@ const bellIcon = buildDataUri(bellIconSvg)
 
 const PAGE_SIZE = 12
 const COLUMN_WIDTH_RPX = 342
+const MAX_PAGE_ATTEMPTS = 3
+const LOAD_MORE_MARGIN = 600
+const SCROLL_CHECK_INTERVAL = 160
+const skeletonColumns = [
+    [320, 230],
+    [248, 356]
+]
 const UNREAD_QUERY: PageRequest = {
     current: '1',
     pageSize: '1'
@@ -120,38 +147,48 @@ const UNREAD_QUERY: PageRequest = {
 
 const categories = ref<string[]>([])
 const selectedCategory = ref('')
-const activeTab = ref<string>('')
+const activeTab = ref('recommend')
 
 const columns = ref<WaterfallColumns>(createEmptyColumns())
 let feedId: string | undefined
 let cursor: number | undefined
 let generation = 0
 const feedEnded = ref(false)
-const currentPage = ref(1)
-const total = ref<number | null>(null)
+let currentPage = 1
+const pictureIds = new Set<string>()
 const loading = ref(false)
 const isFirstLoad = ref(true)
 const loadError = ref('')
-const loadedImages = ref<Record<string, boolean>>({})
+interface ImageState {
+    status: 'loading' | 'loaded' | 'failed'
+    original?: boolean
+}
+const imageStates = ref<Record<string, ImageState>>({})
 const hasUnread = ref(false)
+const pageVisible = ref(false)
+let lastScrollCheck = 0
 
-function onImageLoad(id: string | number) {
-    loadedImages.value[String(id)] = true
+function onImageLoad(id: string) {
+    imageStates.value[id] = { ...imageStates.value[id], status: 'loaded' }
 }
 
-function isImageLoaded(id: string | number) {
-    return Boolean(loadedImages.value[String(id)])
+function onImageError(picture: PictureItem) {
+    const original = imageStates.value[picture.id]?.original
+    if (!original && picture.thumbnailUrl && picture.url && picture.thumbnailUrl !== picture.url) {
+        imageStates.value[picture.id] = { status: 'loading', original: true }
+        return
+    }
+    imageStates.value[picture.id] = { status: 'failed', original }
 }
 
-const loadedCount = computed(() => columns.value.reduce((count, column) => count + column.length, 0))
-const hasPictures = computed(() => loadedCount.value > 0)
-const hasMore = computed(() => !feedEnded.value && (total.value === null || loadedCount.value < total.value))
+const hasPictures = computed(() => columns.value.some(column => column.length > 0))
+const hasMore = computed(() => !feedEnded.value)
 const isInitialLoading = computed(() => isFirstLoad.value || (loading.value && !hasPictures.value))
 const footerText = computed(() => {
     if (loading.value) return '正在加载更多...'
     if (loadError.value) return '加载失败，点击重试'
     if (!hasMore.value) return '已经到底了'
-    return '上拉加载更多'
+    return '加载更多'
 })
 
 function createEmptyColumns(): WaterfallColumns {
@@ -164,10 +201,12 @@ function resetPictureState() {
     feedId = undefined
     cursor = undefined
     feedEnded.value = false
-    total.value = null
-    currentPage.value = 1
+    currentPage = 1
+    pictureIds.clear()
+    isFirstLoad.value = true
+    lastScrollCheck = 0
     columns.value = createEmptyColumns()
-    loadedImages.value = {}
+    imageStates.value = {}
     loadError.value = ''
 }
 
@@ -189,66 +228,58 @@ async function refreshUnreadState() {
     }
 }
 
-function loadRecommendPictures(current: string, pageSize: string) {
-    if (typeof recommendPictures === 'function') {
-        return recommendPictures({
-            current,
-            feedId,
-            cursor,
-            pageSize
-        })
+function fetchPicturePage(): Promise<RecommendationPage> {
+    const page = { current: String(currentPage), pageSize: String(PAGE_SIZE) }
+    if (selectedCategory.value) {
+        return queryPictures({ ...page, category: selectedCategory.value }, false)
     }
-
-    return queryPictures({
-        current,
-        pageSize
-    })
+    return recommendPictures({ ...page, feedId, cursor }, false)
 }
 
-async function loadPictures(reset = false): Promise<void> {
-    if (loading.value) return
-    if (!reset && !hasMore.value) return
+async function loadPictures(): Promise<void> {
+    if (loading.value || !hasMore.value) return
 
     loading.value = true
     loadError.value = ''
     const requestGeneration = generation
-    const nextPage = reset ? 1 : currentPage.value
 
     try {
-        let result: RecommendationPage
-        if (selectedCategory.value) {
-            result = await queryPictures({
-                current: String(nextPage),
-                pageSize: String(PAGE_SIZE),
-                category: selectedCategory.value
-            })
-        } else {
-            result = await loadRecommendPictures(String(nextPage), String(PAGE_SIZE))
-        }
-        if (requestGeneration !== generation) return
-        if (result.expired) {
-            resetPictureState()
-            return await loadPictures(true)
-        }
-        if (result.feedId) {
-            feedId = result.feedId
-            cursor = result.nextCursor ?? undefined
-            feedEnded.value = result.nextCursor === null
-        }
-        const pictures = Array.isArray(result.list) ? result.list : []
+        for (let attempt = 0; attempt < MAX_PAGE_ATTEMPTS; attempt++) {
+            const result = await fetchPicturePage()
+            if (requestGeneration !== generation) return
+            if (result.expired) {
+                if (!feedId) throw new Error('推荐加载失败，请重试')
+                // Reopen the feed without removing cards already on screen.
+                feedId = undefined
+                cursor = undefined
+                currentPage = 1
+                continue
+            }
 
-        total.value = Number(result.total || 0)
-        columns.value = appendWaterfallItems(pictures, reset ? createEmptyColumns() : columns.value, COLUMN_WIDTH_RPX)
-        currentPage.value = nextPage + 1
-    } catch (error) {
-        if (requestGeneration !== generation) return
-        loadError.value = getErrorMessage(error)
-        if (hasPictures.value) {
-            uni.showToast({
-                title: loadError.value,
-                icon: 'none'
+            const pictures = Array.isArray(result.list) ? result.list : []
+            if (result.feedId && result.nextCursor !== undefined) {
+                feedEnded.value =
+                    result.nextCursor === null || (feedId === result.feedId && cursor === result.nextCursor)
+                feedId = result.feedId
+                cursor = result.nextCursor ?? undefined
+            } else {
+                feedEnded.value = pictures.length === 0 || currentPage * PAGE_SIZE >= Number(result.total)
+            }
+            currentPage++
+
+            const newPictures = pictures.filter(picture => {
+                if (pictureIds.has(picture.id)) return false
+                pictureIds.add(picture.id)
+                return true
             })
+            if (newPictures.length) {
+                columns.value = appendWaterfallItems(newPictures, columns.value, COLUMN_WIDTH_RPX)
+                break
+            }
+            if (feedEnded.value) break
         }
+    } catch (error) {
+        if (requestGeneration === generation) loadError.value = getErrorMessage(error)
     } finally {
         if (requestGeneration === generation) {
             loading.value = false
@@ -259,28 +290,48 @@ async function loadPictures(reset = false): Promise<void> {
 
 async function refreshPage() {
     resetPictureState()
-    await Promise.all([loadCategories(), loadPictures(true)])
+    await Promise.all([loadCategories(), loadPictures()])
 }
 
 function handleTabChange({ name }: { name: string }) {
-    if (selectedCategory.value === name) return
-    selectedCategory.value = name === 'recommend' ? '' : name
+    const category = name === 'recommend' ? '' : name
+    if (selectedCategory.value === category) return
+    selectedCategory.value = category
     resetPictureState()
-    void loadPictures(true)
+    void loadPictures()
 }
 
 function reloadPictures() {
     resetPictureState()
-    void loadPictures(true)
+    void loadPictures()
+}
+
+function loadMoreAutomatically() {
+    if (pageVisible.value && !loadError.value) void loadPictures()
+}
+
+function checkFooterDistance() {
+    if (!pageVisible.value || !hasPictures.value || !hasMore.value || loading.value || loadError.value) return
+    const now = Date.now()
+    if (now - lastScrollCheck < SCROLL_CHECK_INTERVAL) return
+    lastScrollCheck = now
+
+    const requestGeneration = generation
+    const query = uni.createSelectorQuery()
+    query.select('.footer-state').boundingClientRect()
+    query.selectViewport().boundingClientRect()
+    query.exec(([footer, viewport]) => {
+        if (requestGeneration !== generation || !footer || !viewport) return
+        if (footer.top <= viewport.height + LOAD_MORE_MARGIN) loadMoreAutomatically()
+    })
 }
 
 function handleFooterTap() {
-    if (!loadError.value || loading.value) return
     void loadPictures()
 }
 
 function getImageUrl(picture: PictureItem) {
-    return picture.thumbnailUrl || picture.url
+    return imageStates.value[picture.id]?.original ? picture.url : picture.thumbnailUrl || picture.url
 }
 
 function getPictureTitle(picture: PictureItem) {
@@ -326,7 +377,12 @@ onLoad(() => {
 })
 
 onShow(() => {
+    pageVisible.value = true
     void refreshUnreadState()
+})
+
+onHide(() => {
+    pageVisible.value = false
 })
 
 onPullDownRefresh(async () => {
@@ -337,11 +393,12 @@ onPullDownRefresh(async () => {
     }
 })
 
-onReachBottom(() => {
-    void loadPictures()
-})
+onPageScroll(checkFooterDistance)
+onReachBottom(loadMoreAutomatically)
 
 onUnload(() => {
+    pageVisible.value = false
+    generation++
     uni.$off(MESSAGE_CHANGED_EVENT, handleMessageChanged)
 })
 </script>

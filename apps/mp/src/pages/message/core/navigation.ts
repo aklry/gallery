@@ -11,6 +11,9 @@ export interface UnsupportedMessageNavigation {
 export type MessageNavigationResult = SupportedMessageNavigation | UnsupportedMessageNavigation
 
 export function resolveMessageNavigation(actionUrl?: string): MessageNavigationResult {
+    const space = actionUrl?.match(/^\/space\/([a-zA-Z0-9_-]+)$/)
+    if (space) return { supported: true, url: '/pages/space/detail?id=' + space[1] }
+
     const match = actionUrl?.match(/^\/picture\/([^/?#]+)$/)
 
     if (!match) {

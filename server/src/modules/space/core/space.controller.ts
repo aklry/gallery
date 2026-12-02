@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common'
+import {
+    Body,
+    Controller,
+    Get,
+    Param,
+    Post,
+    Query,
+    Req,
+    UploadedFile,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common'
+import { FileInterceptor } from '@nestjs/platform-express'
+import { SetSpaceCoverDto } from './dto/space-cover.dto'
 import { SpaceService } from './space.service'
 import { CreateSpaceDto, UpdateSpaceDto, DeleteSpaceDto, EditSpaceDto, QuerySpaceDto } from './dto'
 import { type Request } from 'express'
@@ -72,8 +85,25 @@ export class SpaceController {
     @UseGuards(AuthGuard)
     @ApiOperation({ summary: '获取空间列表' })
     @ApiResponse({ type: SpaceVo })
-    async listSpace(@Body(new ValidationPipe()) querySpaceDto: QuerySpaceDto) {
-        const result = await this.spaceService.getSpaceByPage(querySpaceDto)
+    async listSpace(@Body(new ValidationPipe()) querySpaceDto: QuerySpaceDto, @Req() req: Request) {
+        const result = await this.spaceService.getSpaceByPage(querySpaceDto, req.session.user.id)
+        return this.responseService.success(result)
+    }
+
+    @Post('/:id/cover')
+    @UseGuards(AuthGuard)
+    @ApiOperation({ summary: '选择相册照片或恢复自动封面' })
+    async setCover(@Param('id') id: string, @Body(new ValidationPipe()) dto: SetSpaceCoverDto, @Req() req: Request) {
+        const result = await this.spaceService.setCoverPicture(id, dto.pictureId, req.session.user)
+        return this.responseService.success(result)
+    }
+
+    @Post('/:id/cover/upload')
+    @UseGuards(AuthGuard)
+    @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+    @ApiOperation({ summary: '上传独立空间封面' })
+    async uploadCover(@Param('id') id: string, @UploadedFile() file: Express.Multer.File, @Req() req: Request) {
+        const result = await this.spaceService.uploadCover(id, file, req.session.user)
         return this.responseService.success(result)
     }
 

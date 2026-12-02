@@ -97,19 +97,21 @@ enum MessageStatus {
 }
 
 model space {
-  id         String   @id @default(cuid())
-  spaceName  String?  @db.VarChar(128)
-  spaceLevel Int?     @default(0)
-  maxSize    BigInt?  @default(0)
-  maxCount   BigInt?  @default(0)
-  totalSize  BigInt?  @default(0)
-  totalCount BigInt?  @default(0)
-  spaceType  Int      @default(0)
-  userId     String   @db.VarChar(256)
-  createTime DateTime @default(now()) @db.DateTime(0)
-  editTime   DateTime @default(now()) @db.DateTime(0)
-  updateTime DateTime @default(now()) @db.DateTime(0)
-  isDelete   Int      @default(0) @db.TinyInt
+  id             String   @id @default(cuid())
+  spaceName      String?  @db.VarChar(128)
+  coverPictureId String?  @db.VarChar(191)
+  coverImageUrl  String?  @db.VarChar(512)
+  spaceLevel     Int?     @default(0)
+  maxSize        BigInt?  @default(0)
+  maxCount       BigInt?  @default(0)
+  totalSize      BigInt?  @default(0)
+  totalCount     BigInt?  @default(0)
+  spaceType      Int      @default(0)
+  userId         String   @db.VarChar(256)
+  createTime     DateTime @default(now()) @db.DateTime(0)
+  editTime       DateTime @default(now()) @db.DateTime(0)
+  updateTime     DateTime @default(now()) @db.DateTime(0)
+  isDelete       Int      @default(0) @db.TinyInt
 
   @@index([userId], map: "idx_userId")
   @@index([spaceName], map: "idx_spaceName")

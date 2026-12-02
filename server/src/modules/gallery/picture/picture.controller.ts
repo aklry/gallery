@@ -10,6 +10,7 @@ import {
     UseGuards,
     UseInterceptors
 } from '@nestjs/common'
+import { PUBLIC_PICTURE_MAX_BYTES, PublishPictureDto } from './dto/publish-picture.dto'
 import { PictureService } from './picture.service'
 import type { Request } from 'express'
 import { FileInterceptor } from '@nestjs/platform-express'
@@ -183,6 +184,35 @@ export class PictureController {
     ) {
         const data = await this.pictureService.deletePictureByIds(deleteBatchPictureDto, req)
         return this.responseService.success(data)
+    }
+
+    @Post('/publish')
+    @UseGuards(AuthGuard)
+    @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PUBLIC_PICTURE_MAX_BYTES } }))
+    @ApiConsumes('multipart/form-data')
+    @ApiOperation({ summary: '投稿图片至公开图库' })
+    @ApiResponse({ type: UploadPictureVo })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: ['file', 'submissionKey', 'name', 'category'],
+            properties: {
+                file: { type: 'string', format: 'binary' },
+                submissionKey: { type: 'string' },
+                name: { type: 'string' },
+                category: { type: 'string' },
+                introduction: { type: 'string' },
+                tags: { type: 'string', description: '用逗号分隔的标签' }
+            }
+        }
+    })
+    async publishPicture(
+        @UploadedFile() file: Express.Multer.File,
+        @Body(new ValidationPipe()) dto: PublishPictureDto,
+        @Req() req: Request
+    ) {
+        const result = await this.pictureService.uploadFile(file, req, undefined, dto)
+        return this.responseService.success(result)
     }
 
     @Post('/upload')

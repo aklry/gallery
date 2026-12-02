@@ -128,6 +128,8 @@ export class SpaceInviteService {
         const inviteCode = await this.prisma.space_invite_code.findFirst({
             where: {
                 code,
+                id: joinSpaceInviteDto.inviteId,
+                spaceId: joinSpaceInviteDto.spaceId,
                 status: SpaceInviteStatus.ACTIVE,
                 expireTime: {
                     gt: new Date()
@@ -189,23 +191,29 @@ export class SpaceInviteService {
                 }
             })
 
-            await tx.space_user.create({
-                data: {
-                    spaceId: space.id,
-                    userId: user.id,
-                    spaceRole: SpaceRole.viewer
-                }
-            })
-
-            await tx.space_invite_code.update({
+            const claimed = await tx.space_invite_code.updateMany({
                 where: {
-                    id: currentInviteCode.id
+                    id: currentInviteCode.id,
+                    status: SpaceInviteStatus.ACTIVE,
+                    expireTime: { gt: new Date() }
                 },
                 data: {
                     status: SpaceInviteStatus.USED,
                     usedByUserId: user.id,
                     usedTime: new Date(),
                     updateTime: new Date()
+                }
+            })
+
+            if (!claimed.count) {
+                throw new BusinessException(this.invalidCodeMessage, BusinessStatus.PARAMS_ERROR.code)
+            }
+
+            await tx.space_user.create({
+                data: {
+                    spaceId: space.id,
+                    userId: user.id,
+                    spaceRole: SpaceRole.viewer
                 }
             })
 

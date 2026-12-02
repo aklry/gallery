@@ -7,18 +7,24 @@ import { Space } from './entities/space.entity'
 import { PrismaService } from '@core/prisma/prisma.service'
 import { type Request } from 'express'
 import { UserRole } from '@identity/user/enum/user'
-import { Prisma } from '@prisma/client'
+import { Prisma, type space as SpaceRecord } from '@prisma/client'
 import { SpaceModelVo } from './vo'
 import { LoginVoModel } from '@identity/user/vo'
 import { SpaceRoleMap } from '@space/user/enum/space-role'
 import { SpaceUserAuthManager } from '@identity/permission/SpaceUserAuthManager'
 import { SpaceUserPermissionConstant } from '@identity/permission/SpaceUserPermissionConstant'
 
+import { OssService } from '@infra/oss/oss.service'
+import sharp = require('sharp')
+
+type SpaceCover = Pick<SpaceRecord, 'coverPictureId' | 'coverImageUrl'>
+
 @Injectable()
 export class SpaceService {
     constructor(
         private readonly prismaService: PrismaService,
-        private readonly spaceUserAuthManager: SpaceUserAuthManager
+        private readonly spaceUserAuthManager: SpaceUserAuthManager,
+        private readonly ossService: OssService
     ) {}
 
     // 空间管理员使用
@@ -138,7 +144,7 @@ export class SpaceService {
         return result
     }
 
-    async getByIds(ids: string[]) {
+    async getByIds(ids: string[], includeCovers = false) {
         const result = await this.prismaService.space.findMany({
             where: {
                 id: {
@@ -146,11 +152,13 @@ export class SpaceService {
                 }
             }
         })
+        const covers = includeCovers ? await this.getCoverUrls(result) : new Map<string, string>()
         return result.map(
             item =>
                 ({
                     id: item.id,
                     spaceName: item.spaceName,
+                    coverUrl: covers.get(item.id),
                     spaceLevel: item.spaceLevel,
                     maxSize: item.maxSize,
                     maxCount: item.maxCount,
@@ -201,10 +209,11 @@ export class SpaceService {
         if (!result) {
             throw new BusinessException('删除空间失败', BusinessStatus.OPERATION_ERROR.code)
         }
+        if (result.coverImageUrl) await this.ossService.discardImages([result.coverImageUrl])
         return true
     }
 
-    async getSpaceByPage(query: QuerySpaceDto) {
+    async getSpaceByPage(query: QuerySpaceDto, viewerId: string) {
         const { current, pageSize, spaceName, spaceLevel, userId, id, spaceType } = query
         const where: Prisma.spaceWhereInput = {}
         if (spaceName) {
@@ -234,6 +243,7 @@ export class SpaceService {
                 where
             })
         ])
+        const covers = await this.getCoverUrls(data.filter(item => item.userId === viewerId))
         const result: SpaceModelVo[] = await Promise.all(
             data.map(async item => {
                 const user = await this.prismaService.user.findUnique({
@@ -242,6 +252,7 @@ export class SpaceService {
                 return {
                     id: item.id,
                     spaceName: item.spaceName,
+                    coverUrl: covers.get(item.id),
                     spaceLevel: item.spaceLevel,
                     maxSize: item.maxSize,
                     maxCount: item.maxCount,
@@ -301,9 +312,106 @@ export class SpaceService {
         }
         const spaceVo = new SpaceModelVo()
         const permissionList = await this.checkSpaceAuth(space, user)
-        Object.assign(spaceVo, space)
+        const { coverPictureId, coverImageUrl, ...fields } = space
+        Object.assign(spaceVo, fields)
+        const covers = await this.getCoverUrls([{ id, coverPictureId, coverImageUrl }])
+        spaceVo.coverUrl = covers.get(id) ?? null
+        spaceVo.canManageCover = this.canEditSpace(space, user, permissionList)
         spaceVo.permissions = permissionList
         return spaceVo
+    }
+
+    async setCoverPicture(id: string, pictureId: string | null, user: LoginVoModel) {
+        const space = await this.getCoverManageableSpace(id, user)
+        const picture =
+            pictureId === null
+                ? null
+                : await this.prismaService.picture.findFirst({
+                      where: { id: pictureId, spaceId: id, isDelete: 0 },
+                      select: { url: true, thumbnailUrl: true }
+                  })
+        if (pictureId !== null && !picture) {
+            throw new BusinessException('请选择该空间中的照片', BusinessStatus.PARAMS_ERROR.code)
+        }
+        await this.replaceCover(space, { coverPictureId: pictureId, coverImageUrl: null })
+        return { coverUrl: picture?.thumbnailUrl || picture?.url || null }
+    }
+
+    async uploadCover(id: string, file: Express.Multer.File, user: LoginVoModel) {
+        const space = await this.getCoverManageableSpace(id, user)
+        if (!file?.buffer?.length) {
+            throw new BusinessException('请选择一张封面图片', BusinessStatus.PARAMS_ERROR.code)
+        }
+
+        let image: Buffer
+        try {
+            const source = sharp(file.buffer, { limitInputPixels: 50_000_000 })
+            const { format } = await source.metadata()
+            if (!['jpeg', 'png', 'webp'].includes(format)) throw new Error('Unsupported image format')
+            image = await source
+                .rotate()
+                .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+                .webp()
+                .toBuffer()
+        } catch {
+            throw new BusinessException('封面须为可读取的 JPG、PNG 或 WebP 图片', BusinessStatus.PARAMS_ERROR.code)
+        }
+
+        const coverUrl = await this.ossService.uploadSpaceCover(image)
+        try {
+            await this.replaceCover(space, { coverPictureId: null, coverImageUrl: coverUrl })
+        } catch (error) {
+            if (error instanceof BusinessException) await this.ossService.discardImages([coverUrl])
+            throw error
+        }
+        return { coverUrl }
+    }
+
+    private async getCoverManageableSpace(id: string, user: LoginVoModel) {
+        const space = await this.getById(id)
+        const permissions = await this.checkSpaceAuth(space, user)
+        if (!this.canEditSpace(space, user, permissions)) {
+            throw new BusinessException('无权限更换空间封面', BusinessStatus.NOT_AUTH_ERROR.code)
+        }
+        return space
+    }
+
+    private async replaceCover(space: SpaceRecord, cover: SpaceCover) {
+        if (space.coverPictureId === cover.coverPictureId && space.coverImageUrl === cover.coverImageUrl) return
+
+        const { count } = await this.prismaService.space.updateMany({
+            where: { id: space.id, coverPictureId: space.coverPictureId, coverImageUrl: space.coverImageUrl },
+            data: cover
+        })
+        if (!count) {
+            throw new BusinessException('空间封面已变更，请返回空间后重试', BusinessStatus.OPERATION_ERROR.code)
+        }
+        if (space.coverImageUrl && space.coverImageUrl !== cover.coverImageUrl) {
+            await this.ossService.discardImages([space.coverImageUrl])
+        }
+    }
+
+    private async getCoverUrls(spaces: (SpaceCover & { id: string })[]) {
+        const covers = new Map<string, string>()
+        const pictureIds: string[] = []
+        for (const space of spaces) {
+            if (space.coverImageUrl) covers.set(space.id, space.coverImageUrl)
+            else if (space.coverPictureId) pictureIds.push(space.coverPictureId)
+        }
+        if (!pictureIds.length) return covers
+
+        const pictures = await this.prismaService.picture.findMany({
+            where: { id: { in: pictureIds }, isDelete: 0 },
+            select: { id: true, spaceId: true, thumbnailUrl: true, url: true }
+        })
+        const byId = new Map(pictures.map(picture => [picture.id, picture]))
+        for (const space of spaces) {
+            const picture = byId.get(space.coverPictureId)
+            if (picture?.spaceId === space.id && !covers.has(space.id)) {
+                covers.set(space.id, picture.thumbnailUrl || picture.url)
+            }
+        }
+        return covers
     }
 
     validateSpace(space: Space, add: boolean) {
@@ -364,12 +472,20 @@ export class SpaceService {
         return permissionList
     }
 
+    private canEditSpace(space: Space, user: LoginVoModel, permissions: string[]) {
+        return (
+            user.userRole === UserRole.ADMIN ||
+            space.userId === user.id ||
+            permissions.includes(SpaceUserPermissionConstant.SPACE_USER_MANAGE)
+        )
+    }
+
     private async checkSpaceEditAuth(space: Space, user: LoginVoModel) {
         if (user.userRole === UserRole.ADMIN || space.userId === user.id) {
             return
         }
         const permissionList = await this.spaceUserAuthManager.getPermissionList(space, user)
-        if (!permissionList.includes(SpaceUserPermissionConstant.SPACE_USER_MANAGE)) {
+        if (!this.canEditSpace(space, user, permissionList)) {
             throw new BusinessException('无权限编辑空间', BusinessStatus.NOT_AUTH_ERROR.code)
         }
     }

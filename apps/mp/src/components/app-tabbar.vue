@@ -12,22 +12,25 @@
             @change="handleTabbarChange"
         >
             <wd-tabbar-item
-                :name="homeItem.pagePath"
-                :title="homeItem.text"
-                custom-class="app-tabbar__item app-tabbar__item--home"
+                v-for="item in tabbar.list"
+                :key="item.pagePath"
+                :name="item.pagePath"
+                :title="item.text"
+                :custom-class="item.raisedLabel ? 'app-tabbar__item app-tabbar__item--raised' : 'app-tabbar__item'"
             >
                 <template #icon="{ active }">
-                    <image class="app-tabbar__icon-image" :src="resolveIcon(homeItem, active)" mode="aspectFit" />
-                </template>
-            </wd-tabbar-item>
-
-            <wd-tabbar-item
-                :name="profileItem.pagePath"
-                :title="profileItem.text"
-                custom-class="app-tabbar__item app-tabbar__item--user"
-            >
-                <template #icon="{ active }">
-                    <image class="app-tabbar__icon-image" :src="resolveIcon(profileItem, active)" mode="aspectFit" />
+                    <button
+                        v-if="item.raisedLabel"
+                        class="app-tabbar__raised"
+                        :class="{ 'app-tabbar__raised--active': active }"
+                        :aria-label="item.raisedLabel"
+                        hover-class="app-tabbar__raised--pressed"
+                        :hover-start-time="0"
+                        :hover-stay-time="80"
+                    >
+                        <view class="app-tabbar__plus" />
+                    </button>
+                    <image v-else class="app-tabbar__icon-image" :src="resolveIcon(item, active)" mode="aspectFit" />
                 </template>
             </wd-tabbar-item>
         </wd-tabbar>
@@ -144,22 +147,7 @@ syncTheme()
 
 const tabbar = computed(() => createAppTabBarConfig(theme.value))
 
-const homeItem = computed<AppTabBarItem>(() => tabbar.value.list[0] ?? { pagePath: '/pages/index/index', text: '首页' })
-const profileItem = computed<AppTabBarItem>(
-    () => tabbar.value.list[1] ?? { pagePath: '/pages/user/index', text: '我的' }
-)
-
-const activeItem = computed(() => {
-    const currentItem = tabbar.value.list[props.current]
-
-    if (currentItem) {
-        return currentItem
-    }
-
-    return homeItem.value
-})
-
-const activeName = computed(() => activeItem.value.pagePath)
+const activeName = computed(() => tabbar.value.list[props.current]?.pagePath || '/pages/index/index')
 
 onMounted(() => {
     hideHomeButton()
@@ -180,13 +168,16 @@ onMounted(() => {
     --tabbar-shadow: 0 -8rpx 30rpx rgb(15 23 42 / 8%);
     --tabbar-border: rgb(148 163 184 / 20%);
     --tabbar-bg: rgb(255 255 255 / 92%);
+    --tabbar-raised-bg: #087b5b;
+    --tabbar-raised-active: #065b44;
+    --tabbar-raised-ink: #ffffff;
+    --tabbar-raised-border: #ffffff;
 
     :deep(.app-tabbar__body.wd-tabbar) {
         background: var(--tabbar-bg) !important;
         backdrop-filter: blur(20rpx);
         box-shadow: var(--tabbar-shadow);
         overflow: visible;
-        position: relative;
     }
 
     :deep(.app-tabbar__body.wd-tabbar::before) {
@@ -218,6 +209,67 @@ onMounted(() => {
         margin-top: 8rpx;
     }
 
+    :deep(.app-tabbar__item--raised.wd-tabbar-item) {
+        position: relative;
+        z-index: 1;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    :deep(.app-tabbar__raised) {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 96rpx;
+        height: 96rpx;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        margin: 0;
+        border: 5rpx solid var(--tabbar-raised-border);
+        border-radius: 50%;
+        background: var(--tabbar-raised-bg);
+        color: var(--tabbar-raised-ink);
+        box-shadow: 0 8rpx 22rpx rgb(10 110 80 / 26%);
+        transform: translateY(-30rpx);
+    }
+
+    :deep(.app-tabbar__raised::after) {
+        border: 0;
+    }
+
+    :deep(.app-tabbar__raised--pressed) {
+        transform: translateY(-28rpx) scale(0.94);
+    }
+
+    :deep(.app-tabbar__raised--active) {
+        background: var(--tabbar-raised-active);
+    }
+
+    :deep(.app-tabbar__plus) {
+        position: relative;
+        width: 34rpx;
+        height: 34rpx;
+    }
+
+    :deep(.app-tabbar__plus::before),
+    :deep(.app-tabbar__plus::after) {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 34rpx;
+        height: 5rpx;
+        border-radius: 4rpx;
+        background: currentColor;
+        transform: translate(-50%, -50%);
+    }
+
+    :deep(.app-tabbar__plus::after) {
+        transform: translate(-50%, -50%) rotate(90deg);
+    }
+
     :deep(.app-tabbar__icon-image) {
         display: block;
         width: 46rpx;
@@ -229,5 +281,9 @@ onMounted(() => {
     --tabbar-shadow: 0 -12rpx 34rpx rgb(0 0 0 / 28%);
     --tabbar-border: rgb(148 163 184 / 18%);
     --tabbar-bg: rgb(18 23 34 / 94%);
+    --tabbar-raised-bg: #34d399;
+    --tabbar-raised-active: #6ee7b7;
+    --tabbar-raised-ink: #063f31;
+    --tabbar-raised-border: #121722;
 }
 </style>

@@ -59,7 +59,7 @@ export class SpaceUserService {
         return true
     }
 
-    async getSpaceUserVoList(spaceUserList: Array<SpaceUser>) {
+    async getSpaceUserVoList(spaceUserList: Array<SpaceUser>, includeCovers = false) {
         if (spaceUserList.length === 0) {
             return []
         }
@@ -82,7 +82,7 @@ export class SpaceUserService {
         const spaceIdList = Array.from(new Set(spaceUserList.map(spaceUser => spaceUser.spaceId)))
         const [userList, spaceList] = await Promise.all([
             this.userService.getUserByIds(userIdList),
-            this.spaceService.getByIds(spaceIdList)
+            this.spaceService.getByIds(spaceIdList, includeCovers)
         ])
 
         const userMap = new Map<string, UserVoModel>(userList.map(user => [user.id, user]))
@@ -200,7 +200,7 @@ export class SpaceUserService {
                 createTime: 'desc'
             }
         })
-        const spaceUserVoList = await this.getSpaceUserVoList(result)
+        const spaceUserVoList = await this.getSpaceUserVoList(result, true)
         return spaceUserVoList.filter(item => item.space?.spaceType === SpaceTypeEnum.TEAM)
     }
 

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import OSS = require('ali-oss')
 import { isValidUrl } from '@shared/utils'
 import { extname } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import {
     BusinessStatus,
     OSS_IMAGE_DOMAIN,
@@ -139,8 +140,19 @@ export class OssService {
         }
     }
 
+    async uploadSpaceCover(image: Buffer) {
+        const key = `${OSS_PICTURE_PATH}/space-cover/${randomUUID()}.webp`
+        const result = await this.ossClient.put(key, image, {
+            headers: { 'Content-Type': 'image/webp' }
+        })
+        return result.url.replace(OSS_PREVIOUS_IMAGE_DOMAIN, OSS_IMAGE_DOMAIN)
+    }
+
     async discardUploads(files: UploadPictureVoModel[]) {
-        const urls = files.flatMap(file => [file.url, file.thumbnailUrl]).filter(Boolean)
+        await this.discardImages(files.flatMap(file => [file.url, file.thumbnailUrl]).filter(Boolean))
+    }
+
+    async discardImages(urls: string[]) {
         const keys = [...new Set(urls.map(url => this.getOssPathFromUrl(url)))]
         if (!keys.length) return
         try {

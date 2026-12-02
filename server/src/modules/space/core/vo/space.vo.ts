@@ -8,6 +8,10 @@ export class SpaceModelVo {
     id: string
     @ApiProperty({ description: '空间名称', required: true })
     spaceName: string
+    @ApiProperty({ description: '自定义封面 URL', required: false, nullable: true, type: String })
+    coverUrl?: string | null
+    @ApiProperty({ description: '是否可更换空间封面', required: false })
+    canManageCover?: boolean
     @ApiProperty({ description: '空间等级', required: true, enum: SpaceLevelEnum })
     spaceLevel: SpaceLevelEnum
     @ApiProperty({ description: '最大容量', required: true, type: BigInt })
