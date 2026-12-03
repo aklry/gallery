@@ -25,6 +25,7 @@ import { SseModule } from '@infra/sse/sse.module'
 import { EmailModule } from '@infra/email/email.module'
 import { SeoModule } from '@tools/seo/seo.module'
 import { PictureCollectionModule } from '@gallery/collection/picture-collection.module'
+import { PictureCommentModule } from '@gallery/comment/picture-comment.module'
 import { PictureLikeModule } from '@gallery/like/picture-like.module'
 import { PictureDownloadModule } from '@gallery/download/picture-download.module'
 import { TagModule } from '@gallery/tag/tag.module'
@@ -66,6 +67,7 @@ import { envConfigSchema } from '@core/config/env-config'
         SeoModule,
         PictureCollectionModule,
         PictureLikeModule,
+        PictureCommentModule,
         PictureDownloadModule,
         TagModule,
         AiModule,

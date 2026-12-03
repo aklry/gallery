@@ -12,7 +12,12 @@ export interface PageResult<T> {
 
 export type MessageStatus = 'UNREAD' | 'READ'
 
-export type MessageType = 'PICTURE_REVIEW' | 'SPACE_JOIN_SUCCESS' | 'SPACE_NEW_MEMBER'
+export type MessageType =
+    | 'PICTURE_REVIEW'
+    | 'PICTURE_COMMENT'
+    | 'PICTURE_COMMENT_REPLY'
+    | 'SPACE_JOIN_SUCCESS'
+    | 'SPACE_NEW_MEMBER'
 
 export interface MessageItem {
     id: string

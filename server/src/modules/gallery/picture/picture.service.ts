@@ -1136,6 +1136,7 @@ export class PictureService {
                 userRole: user?.userRole
             },
             spaceId: result.spaceId,
+            reviewStatus: result.reviewStatus,
             editTime: result.editTime.toISOString(),
             thumbnailUrl: result.thumbnailUrl,
             isLike: !!likePicture,

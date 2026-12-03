@@ -274,3 +274,29 @@ model recommendation_exposure {
   @@index([createTime, strategy, cohort])
   @@index([userId, pictureId, createTime])
 }
+
+model picture_comment {
+  id          String   @id @default(cuid())
+  pictureId   String   @db.VarChar(191)
+  parentId    String?  @db.VarChar(191)
+  userId      String   @db.VarChar(191)
+  content     String   @db.VarChar(300)
+  createTime  DateTime @default(now()) @db.DateTime(3)
+  isDelete    Int      @default(0) @db.TinyInt
+  hidden      Boolean  @default(false)
+  reportCount Int      @default(0)
+  submissionKey String? @db.VarChar(64)
+
+  @@unique([pictureId, userId, submissionKey], map: "uk_comment_submission")
+
+  @@index([pictureId, parentId, hidden, isDelete, createTime, id], map: "idx_comment_thread")
+  @@index([hidden, isDelete, reportCount], map: "idx_comment_report_count")
+}
+
+model picture_comment_report {
+  commentId String @db.VarChar(191)
+  userId    String @db.VarChar(191)
+  isDelete  Int    @default(0) @db.TinyInt
+
+  @@id([commentId, userId])
+}

@@ -1,5 +1,5 @@
 import { Injectable, MessageEvent } from '@nestjs/common'
-import { MessageStatus } from '@prisma/client'
+import { type message, MessageStatus, type Prisma } from '@prisma/client'
 import type { Request } from 'express'
 import { map } from 'rxjs'
 import { BusinessStatus } from '@core/config'
@@ -97,8 +97,31 @@ export class MessageService {
             }
         })
 
+        this.emitMessage(message)
+        return message
+    }
+
+    createPictureCommentMessage(
+        tx: Prisma.TransactionClient,
+        input: { userId: string; pictureId: string; commentId: string; isReply: boolean }
+    ) {
+        const { userId, pictureId, commentId, isReply } = input
+        return tx.message.create({
+            data: {
+                userId,
+                pictureId,
+                bizId: commentId,
+                messageType: isReply ? MessageType.PICTURE_COMMENT_REPLY : MessageType.PICTURE_COMMENT,
+                title: isReply ? '图片作者回复了你' : '你的图片收到了新评论',
+                content: isReply ? '点击查看作者的回复。' : '点击查看评论或回复对方。',
+                actionUrl: `/picture/${encodeURIComponent(pictureId)}?commentId=${encodeURIComponent(commentId)}`
+            }
+        })
+    }
+
+    emitMessage(message: message) {
         this.sseService.emit({
-            userId: input.userId,
+            userId: message.userId,
             data: {
                 id: message.id,
                 title: message.title ?? '',
@@ -109,8 +132,6 @@ export class MessageService {
                 actionUrl: message.actionUrl ?? undefined
             }
         })
-
-        return message
     }
 
     async pushMessages(inputs: CreateMessageInput[]) {

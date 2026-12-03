@@ -35,6 +35,8 @@ export class GetPictureVoModel {
     user?: LoginVoModel
     @ApiProperty({ description: '空间ID' })
     spaceId?: string
+    @ApiProperty({ description: '图片审核状态' })
+    reviewStatus?: number
     @ApiProperty({ description: '编辑时间' })
     editTime?: string
     @ApiProperty({ description: '缩略图URL' })

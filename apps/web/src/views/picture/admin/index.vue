@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ReviewStatus } from '@/constants'
 import usePictureHooks from './hooks'
+import CommentReports from './CommentReports.vue'
 import { formatTime, formatSize } from '@/utils'
 import {
     PlusOutlined,
@@ -53,6 +54,7 @@ const reviewStatusConfig: Record<number, { color: string; text: string }> = {
                 </div>
             </div>
             <div class="flex items-center gap-3">
+                <CommentReports />
                 <a-button
                     v-if="selectedRowKeys.length > 0"
                     danger
