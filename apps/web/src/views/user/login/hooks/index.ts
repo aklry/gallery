@@ -3,7 +3,7 @@ import { message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
 import { userControllerUserLoginByEmailV1, userControllerUserLoginV1 } from '@/api/user'
-import { MD5 } from 'crypto-js'
+import md5 from 'md5'
 import { aliyunCaptchaSceneId, hasConfiguredAliyunCaptcha } from '@/constants/captcha'
 import { loadAliyunCaptchaSdk } from '@/utils/aliyunCaptcha'
 
@@ -29,7 +29,7 @@ const useLogin = () => {
         try {
             loading.value = true
             let res
-            const md5Password = MD5(loginForm.userPassword).toString()
+            const md5Password = md5(loginForm.userPassword)
 
             if (tabKey.value === 'email') {
                 res = await userControllerUserLoginByEmailV1({

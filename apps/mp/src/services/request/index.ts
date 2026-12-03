@@ -1,4 +1,4 @@
-import MD5 from 'crypto-js/md5'
+import md5 from 'md5'
 import { API_BASE_URL } from '@/constants/api'
 import { getStoredCookie, setStoredCookie } from './cookie'
 import {
@@ -72,7 +72,7 @@ function buildHeaders(method: HttpMethod, customHeaders?: RequestHeaders, option
     const signKey = 'aklry'
     const st = Date.now()
     headers['s-t'] = st
-    headers['s-sign'] = MD5(`${signKey}-${st}`).toString()
+    headers['s-sign'] = md5(`${signKey}-${st}`)
     return headers
 }
 

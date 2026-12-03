@@ -1,5 +1,5 @@
 import { reactive, ref, onUnmounted, onMounted } from 'vue'
-import { MD5 } from 'crypto-js'
+import md5 from 'md5'
 import { message } from 'ant-design-vue'
 import {
     userControllerUserRegisterV1,
@@ -69,8 +69,8 @@ const useRegister = () => {
 
     const doRegister = async (captchaVerifyParam: string) => {
         const { userPassword, checkedPassword } = formState
-        const md5Password = MD5(userPassword).toString()
-        const md5CheckedPassword = MD5(checkedPassword).toString()
+        const md5Password = md5(userPassword)
+        const md5CheckedPassword = md5(checkedPassword)
 
         if (md5Password !== md5CheckedPassword) {
             message.error('两次密码不一致')
