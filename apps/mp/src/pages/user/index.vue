@@ -102,7 +102,7 @@
                 </view>
                 <text class="menu-text">关于图库</text>
                 <view class="menu-right">
-                    <text class="menu-version">v1.0.0</text>
+                    <text v-if="versionLabel" class="menu-version">{{ versionLabel }}</text>
                     <image class="menu-arrow" :src="arrowIcon" />
                 </view>
             </view>
@@ -213,6 +213,17 @@ const shieldIcon = buildDataUri(shieldIconSvg)
 const infoIcon = buildDataUri(infoIconSvg)
 const arrowIcon = buildDataUri(arrowIconSvg)
 const cameraIcon = buildDataUri(cameraIconSvg)
+
+function getVersionLabel() {
+    const miniProgram = uni.getAccountInfoSync?.()?.miniProgram
+    if (!miniProgram) return ''
+    if (miniProgram.envVersion === 'develop') return '开发版'
+    if (miniProgram.envVersion === 'trial') return '体验版'
+    if (miniProgram.version) return `v${miniProgram.version}`
+    return miniProgram.envVersion === 'release' ? '正式版' : ''
+}
+
+const versionLabel = getVersionLabel()
 
 const loginUser = ref<UserInfo | null>(null)
 const userLoading = ref(false)
