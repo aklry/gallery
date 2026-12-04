@@ -51,7 +51,7 @@
             <view class="signin-card__header">
                 <view class="signin-card__left">
                     <view class="signin-card__icon-wrap">
-                        <text class="signin-card__coin-icon">&#x1FA99;</text>
+                        <image class="signin-card__coin-icon" src="/static/points-coin.svg" mode="aspectFit" />
                     </view>
                     <view class="signin-card__info">
                         <text class="signin-card__title">每日签到</text>

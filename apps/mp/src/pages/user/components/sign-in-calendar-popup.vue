@@ -20,8 +20,7 @@
             <view class="scp-stats-wrapper">
                 <view class="scp-stat-card bg-gradient-emerald">
                     <view class="scp-stat-icon-wrap">
-                        <text class="scp-stat-icon">&#x1FA99;</text>
-                        <!-- Coin emoji -->
+                        <image class="scp-coin-icon" src="/static/points-coin.svg" mode="aspectFit" />
                     </view>
                     <view class="scp-stat-info">
                         <text class="scp-stat-value">{{ balance }}</text>
@@ -218,6 +217,11 @@ const monthDays = computed(() => {
 
 .scp-stat-icon {
     font-size: 36rpx;
+}
+
+.scp-coin-icon {
+    width: 36rpx;
+    height: 36rpx;
 }
 
 .scp-stat-info {
