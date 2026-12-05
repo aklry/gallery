@@ -44,10 +44,27 @@
             </view>
             <view v-if="!coverEditor && (canUpload || canInvite)" class="toolbar album-actions">
                 <button v-if="canUpload" class="action" :disabled="busy || loading" @tap="choosePhotos">
-                    {{ progress || '＋ 上传照片' }}
+                    {{ progress || (failedCount ? '重新选图' : '＋ 上传照片') }}
                 </button>
                 <button v-if="canInvite" class="secondary" :disabled="preparing" @tap="prepareInvite">
                     {{ preparing ? '准备中…' : '邀请成员' }}
+                </button>
+            </view>
+            <view v-if="uploads.length" class="panel">
+                <text class="section-title">本次上传</text>
+                <view class="grid">
+                    <view v-for="item in uploads" :key="item.key">
+                        <image class="photo" mode="aspectFill" :src="item.path" />
+                        <text class="caption">{{ item.error || uploadLabels[item.status] }}</text>
+                    </view>
+                </view>
+                <button
+                    v-if="failedCount && canUpload"
+                    class="secondary"
+                    :disabled="busy || loading"
+                    @tap="retryFailed"
+                >
+                    重试失败的 {{ failedCount }} 张
                 </button>
             </view>
             <view v-if="invite && canInvite && !coverEditor" class="panel share-panel">
@@ -105,6 +122,15 @@ const busy = ref(false)
 const preparing = ref(false)
 const error = ref('')
 const progress = ref('')
+const uploadLabels = { pending: '等待上传', sending: '上传中', done: '已上传', failed: '上传失败' }
+interface UploadItem {
+    key: string
+    path: string
+    status: keyof typeof uploadLabels
+    error: string
+}
+const uploads = ref<UploadItem[]>([])
+const failedCount = computed(() => uploads.value.filter(item => item.status === 'failed').length)
 const coverEditor = ref(false)
 const selectingCover = ref(false)
 const coverSaving = ref(false)
@@ -200,27 +226,13 @@ async function choosePhotos() {
         const selected = await uni.chooseImage({ count: 9, sourceType: ['album'], sizeType: ['original'] })
         const paths = selected.tempFilePaths
         if (!Array.isArray(paths) || !paths.length) return
-        let successCount = 0
-        let lastError = ''
-        for (const [index, path] of paths.entries()) {
-            progress.value = '上传中 ' + (index + 1) + '/' + paths.length
-            try {
-                await uploadSpacePhoto(id.value, path)
-                successCount++
-            } catch (err) {
-                lastError = err instanceof Error ? err.message : '上传失败'
-            }
-        }
-        await load(true)
-        if (successCount < paths.length) {
-            uni.showModal({
-                title: '部分照片未上传',
-                content: '已上传 ' + successCount + '/' + paths.length + ' 张。' + lastError,
-                showCancel: false
-            })
-        } else {
-            uni.showToast({ title: '已上传 ' + successCount + ' 张' })
-        }
+        uploads.value = paths.map(path => ({
+            key: Date.now().toString(36) + Math.random().toString(36).slice(2).padEnd(16, '0'),
+            path,
+            status: 'pending',
+            error: ''
+        }))
+        await sendPhotos(uploads.value)
     } catch (err) {
         if (!String((err as { errMsg?: string })?.errMsg).includes('cancel'))
             uni.showToast({ title: '无法读取手机相册', icon: 'none' })
@@ -229,6 +241,39 @@ async function choosePhotos() {
         busy.value = false
     }
 }
+async function sendPhotos(items: UploadItem[]) {
+    let saved = 0
+    for (const [index, item] of items.entries()) {
+        item.status = 'sending'
+        item.error = ''
+        progress.value = '上传中 ' + (index + 1) + '/' + items.length
+        try {
+            await uploadSpacePhoto(id.value, item.path, item.key)
+            item.status = 'done'
+            saved++
+        } catch (err) {
+            item.status = 'failed'
+            item.error = err instanceof Error ? err.message : '上传失败'
+        }
+    }
+    if (saved) await load(true)
+    if (!failedCount.value) {
+        uni.showToast({ title: '已上传 ' + uploads.value.length + ' 张' })
+        uploads.value = []
+    }
+}
+
+async function retryFailed() {
+    if (busy.value || loading.value || !canUpload.value) return
+    busy.value = true
+    try {
+        await sendPhotos(uploads.value.filter(item => item.status === 'failed'))
+    } finally {
+        progress.value = ''
+        busy.value = false
+    }
+}
+
 async function prepareInvite() {
     if (preparing.value || !canInvite.value) return
     preparing.value = true

@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, UseGuards, Req, Sse, MessageEvent } from '@nestjs/common'
+import { Controller, Get, Post, Body, Query, UseGuards, Req, Sse, MessageEvent } from '@nestjs/common'
+import { MessageStatus } from '@prisma/client'
 import { MessageService } from './message.service'
 import { ApiExcludeEndpoint, ApiOperation, ApiResponse } from '@nestjs/swagger'
 import { MessageVo } from './vo/message.vo'
@@ -26,10 +27,14 @@ export class MessageController {
     @ApiOperation({ summary: '获取最新消息' })
     @ApiResponse({ type: MessageVo })
     @UseGuards(AuthGuard)
-    async findAllNewMessage(@Req() req: Request, @Body(new ValidationPipe()) pageDto: PageRequestPick) {
-        const pageNum = pageDto.current ? parseInt(pageDto.current, 10) : 1
-        const pageSizeNum = pageDto.pageSize ? parseInt(pageDto.pageSize, 10) : 50
-        const { list, total } = await this.messageService.findAllNewMessage(req, pageNum, pageSizeNum)
+    async findAllNewMessage(
+        @Req() req: Request,
+        @Query(new ValidationPipe()) query: PageRequestPick,
+        @Body(new ValidationPipe()) body: PageRequestPick
+    ) {
+        const pageNum = Number(query.current ?? body?.current ?? 1)
+        const pageSizeNum = Number(query.pageSize ?? body?.pageSize ?? 50)
+        const { list, total } = await this.messageService.findMessages(req, MessageStatus.UNREAD, pageNum, pageSizeNum)
         return this.responseService.success({
             list,
             total
@@ -40,10 +45,14 @@ export class MessageController {
     @ApiOperation({ summary: '获取历史消息' })
     @ApiResponse({ type: MessageVo })
     @UseGuards(AuthGuard)
-    async findAllHistoryMessage(@Req() req: Request, @Body(new ValidationPipe()) pageDto: PageRequestPick) {
-        const pageNum = pageDto.current ? parseInt(pageDto.current, 10) : 1
-        const pageSizeNum = pageDto.pageSize ? parseInt(pageDto.pageSize, 10) : 50
-        const { list, total } = await this.messageService.findAllHistoryMessage(req, pageNum, pageSizeNum)
+    async findAllHistoryMessage(
+        @Req() req: Request,
+        @Query(new ValidationPipe()) query: PageRequestPick,
+        @Body(new ValidationPipe()) body: PageRequestPick
+    ) {
+        const pageNum = Number(query.current ?? body?.current ?? 1)
+        const pageSizeNum = Number(query.pageSize ?? body?.pageSize ?? 50)
+        const { list, total } = await this.messageService.findMessages(req, MessageStatus.READ, pageNum, pageSizeNum)
         return this.responseService.success({
             list,
             total

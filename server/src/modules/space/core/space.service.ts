@@ -152,7 +152,7 @@ export class SpaceService {
                 }
             }
         })
-        const covers = includeCovers ? await this.getCoverUrls(result) : new Map<string, string>()
+        const covers = includeCovers ? await this.getListCoverUrls(result) : new Map<string, string>()
         return result.map(
             item =>
                 ({
@@ -243,7 +243,7 @@ export class SpaceService {
                 where
             })
         ])
-        const covers = await this.getCoverUrls(data.filter(item => item.userId === viewerId))
+        const covers = await this.getListCoverUrls(data.filter(item => item.userId === viewerId))
         const result: SpaceModelVo[] = await Promise.all(
             data.map(async item => {
                 const user = await this.prismaService.user.findUnique({
@@ -389,6 +389,28 @@ export class SpaceService {
         if (space.coverImageUrl && space.coverImageUrl !== cover.coverImageUrl) {
             await this.ossService.discardImages([space.coverImageUrl])
         }
+    }
+
+    private async getListCoverUrls(spaces: SpaceRecord[]) {
+        const covers = await this.getCoverUrls(spaces)
+        const missing = spaces.filter(space => space.totalCount > 0 && !covers.has(space.id))
+        if (!missing.length) return covers
+
+        const rows = await this.prismaService.$queryRaw<{ id: string; coverUrl: string | null }[]>`
+            SELECT s.id, (
+                SELECT COALESCE(NULLIF(p.thumbnailUrl, ''), p.url)
+                FROM picture p
+                WHERE p.spaceId = s.id AND p.isDelete = 0
+                ORDER BY p.createTime DESC, p.id DESC
+                LIMIT 1
+            ) AS coverUrl
+            FROM space s
+            WHERE s.isDelete = 0 AND s.id IN (${Prisma.join(missing.map(space => space.id))})
+        `
+        for (const row of rows) {
+            if (row.coverUrl) covers.set(row.id, row.coverUrl)
+        }
+        return covers
     }
 
     private async getCoverUrls(spaces: (SpaceCover & { id: string })[]) {

@@ -1273,16 +1273,6 @@ export class PictureService {
         if (!user) {
             throw new BusinessException('用户未登录', BusinessStatus.NOT_LOGIN_ERROR.code)
         }
-        const submissionId = publication
-            ? 'mp_' +
-              createHash('sha256')
-                  .update(JSON.stringify([user.id, publication.submissionKey]))
-                  .digest('hex')
-            : undefined
-        if (submissionId) {
-            const existing = await this.prismaService.picture.findUnique({ where: { id: submissionId } })
-            if (existing) return this.getUploadResult(existing)
-        }
         let spaceId = uploadPictureDto?.spaceId
         const pictureId = uploadPictureDto?.id
         if (pictureId) {
@@ -1295,6 +1285,25 @@ export class PictureService {
         }
         if (spaceId) {
             await this.ensureSpacePermission(spaceId, user, SpaceUserPermissionConstant.PICTURE_UPLOAD)
+        }
+        let submissionParts: string[] | undefined
+        if (publication) {
+            submissionParts = [user.id, publication.submissionKey]
+        } else if (
+            spaceId &&
+            !pictureId &&
+            uploadPictureDto &&
+            'submissionKey' in uploadPictureDto &&
+            uploadPictureDto.submissionKey
+        ) {
+            submissionParts = [user.id, spaceId, uploadPictureDto.submissionKey]
+        }
+        const submissionId = submissionParts
+            ? 'mp_' + createHash('sha256').update(JSON.stringify(submissionParts)).digest('hex')
+            : undefined
+        if (submissionId) {
+            const existing = await this.prismaService.picture.findUnique({ where: { id: submissionId } })
+            if (existing) return this.getUploadResult(existing)
         }
         // 上传图片
         const name = typeof file === 'string' ? file : file.originalname
@@ -1332,9 +1341,12 @@ export class PictureService {
                     }
                 })
             }
-            if (spaceId) await this.changeSpaceUsage(tx, spaceId, 1n, data.picSize)
             if (!publication) {
-                return tx.picture.create({ data: { ...data, tags: '[]', category: '', introduction: '' } })
+                const created = await tx.picture.create({
+                    data: { ...data, id: submissionId, tags: '[]', category: '', introduction: '' }
+                })
+                if (spaceId) await this.changeSpaceUsage(tx, spaceId, 1n, data.picSize)
+                return created
             }
 
             const names = publication.tags?.split(/[,，、]+/).filter(tag => tag.trim()) ?? []

@@ -4,7 +4,7 @@
             <view class="panel__header">
                 <view class="panel__title-wrap">
                     <text class="panel__title">消息中心</text>
-                    <text class="panel__desc">查看评论、作者回复和系统通知</text>
+                    <text class="panel__desc">查看图片审核、空间动态和系统通知</text>
                 </view>
                 <view
                     class="panel__action"
@@ -28,7 +28,7 @@
                     <image class="login-card__icon" :src="bellIcon" />
                 </view>
                 <text class="login-card__title">登录后查看消息</text>
-                <text class="login-card__desc">查看你收到的评论、回复和审核结果</text>
+                <text class="login-card__desc">查看你的图片审核结果和空间通知</text>
                 <button class="login-card__button" :loading="loginLoading" @tap="handleLogin">微信登录</button>
             </view>
         </view>

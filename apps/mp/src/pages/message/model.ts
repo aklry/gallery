@@ -48,7 +48,7 @@ export function getMessageEmptyText(tab: MessageTabKey) {
     if (tab === 'unread') {
         return {
             title: '暂无未读消息',
-            description: '收到的评论、回复和系统通知会出现在这里'
+            description: '新的审核结果和空间通知会出现在这里'
         }
     }
 
@@ -59,8 +59,6 @@ export function getMessageEmptyText(tab: MessageTabKey) {
 }
 
 export function getMessageTypeLabel(type: MessageType) {
-    if (type === 'PICTURE_COMMENT') return '图片评论'
-    if (type === 'PICTURE_COMMENT_REPLY') return '作者回复'
     if (type === 'PICTURE_REVIEW') return '图片审核'
     if (type === 'SPACE_JOIN_SUCCESS') return '加入空间'
     if (type === 'SPACE_NEW_MEMBER') return '成员变更'

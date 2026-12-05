@@ -372,7 +372,6 @@ function handleMessageChanged() {
 
 onLoad(() => {
     uni.$on(MESSAGE_CHANGED_EVENT, handleMessageChanged)
-    void refreshUnreadState()
     void refreshPage()
 })
 

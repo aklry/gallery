@@ -209,6 +209,19 @@ page {
     transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.loading-original {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+}
+
+.image-retry {
+    padding: 120rpx 24rpx;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
 .image-placeholder {
     position: absolute;
     inset: 0;
@@ -575,118 +588,4 @@ page {
         background: linear-gradient(135deg, rgb(16 185 129 / 20%), rgb(16 185 129 / 15%));
         box-shadow: 0 4rpx 12rpx rgb(16 185 129 / 20%);
     }
-}
-
-.comments-card {
-    margin: 24rpx;
-    padding: 32rpx;
-    border-radius: 32rpx;
-    color: var(--text-primary);
-}
-
-.comment-editor {
-    margin: 24rpx 0;
-    padding: 20rpx;
-    background: var(--input-bg);
-    border-radius: 18rpx;
-
-    textarea {
-        width: 100%;
-        height: 112rpx;
-        font-size: 28rpx;
-    }
-}
-
-.comment-send {
-    width: fit-content;
-    margin: 12rpx 0 0 auto;
-    padding: 0 24rpx;
-    border-radius: 24rpx;
-    font-size: 26rpx;
-    line-height: 60rpx;
-    color: #fff;
-    background: #047857;
-}
-
-.reply-target, .comment-byline, .comment-actions, .comment-pager {
-    display: flex;
-    gap: 16rpx;
-    align-items: center;
-}
-
-.reply-target, .comment-status, .comment-time, .comment-pager {
-    color: var(--text-secondary);
-    font-size: 24rpx;
-}
-
-.reply-target {
-    justify-content: space-between;
-    margin-bottom: 12rpx;
-}
-
-.comment-status {
-    display: block;
-    padding: 16rpx 0;
-}
-
-.comment-row {
-    padding: 22rpx 0;
-    border-top: 1px solid var(--border-color);
-}
-
-.comment-reply {
-    margin-left: 38rpx;
-}
-
-.comment-highlight {
-    background: var(--action-icon-bg);
-    border-radius: 12rpx;
-}
-
-.comment-name {
-    font-size: 27rpx;
-    font-weight: 600;
-}
-
-.comment-author {
-    color: #059669;
-    font-size: 22rpx;
-}
-
-.comment-time {
-    margin-left: auto;
-    white-space: nowrap;
-}
-
-.comment-body {
-    display: block;
-    padding: 12rpx 0 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.comment-actions {
-    justify-content: flex-end;
-}
-
-.comment-pager {
-    justify-content: space-between;
-    margin-top: 20rpx;
-}
-
-.reply-target button, .comment-actions button, .comment-link, .comment-pager button {
-    background: transparent;
-    margin: 0;
-    padding: 8rpx;
-    font-size: 24rpx;
-    line-height: 1.6;
-    color: var(--text-secondary);
-
-    &::after {
-        border: 0;
-    }
-}
-
-.comment-pager button[disabled] {
-    opacity: 0.45;
 }

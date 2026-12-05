@@ -31,41 +31,21 @@ export class MessageService {
         private readonly sseService: SseService
     ) {}
 
-    async findAllNewMessage(req: Request, page: number = 1, pageSize: number = 50) {
-        const user = req.session.user
-        const whereCondition = {
-            userId: user.id,
-            hasRead: MessageStatus.UNREAD
-        }
-
-        const [data, total] = await Promise.all([
-            this.prisma.message.findMany({
-                where: whereCondition,
-                orderBy: { createTime: 'desc' },
-                skip: (page - 1) * pageSize,
-                take: pageSize
-            }),
-            this.prisma.message.count({
-                where: whereCondition
-            })
-        ])
-
+    private inboxFilter(req: Request): Prisma.messageWhereInput {
         return {
-            list: data.map(item => this.toMessageVo(item)),
-            total
+            userId: req.session.user.id,
+            ...(req.query?.scope === 'mini-program' && {
+                messageType: { notIn: [MessageType.PICTURE_COMMENT, MessageType.PICTURE_COMMENT_REPLY] }
+            })
         }
     }
 
-    async findAllHistoryMessage(req: Request, page: number = 1, pageSize: number = 50) {
-        const user = req.session.user
-        const whereCondition = {
-            userId: user.id,
-            hasRead: MessageStatus.READ
-        }
+    async findMessages(req: Request, status: MessageStatus, page: number, pageSize: number) {
+        const whereCondition = { ...this.inboxFilter(req), hasRead: status }
         const [data, total] = await Promise.all([
             this.prisma.message.findMany({
                 where: whereCondition,
-                orderBy: { createTime: 'desc' },
+                orderBy: [{ createTime: 'desc' }, { id: 'desc' }],
                 skip: (page - 1) * pageSize,
                 take: pageSize
             }),
@@ -172,9 +152,7 @@ export class MessageService {
             throw new BusinessException(BusinessStatus.NOT_LOGIN_ERROR.message, BusinessStatus.NOT_LOGIN_ERROR.code)
         }
         const result = await this.prisma.message.updateMany({
-            where: {
-                userId: user.id
-            },
+            where: { ...this.inboxFilter(req), hasRead: MessageStatus.UNREAD },
             data: {
                 hasRead: MessageStatus.READ
             }

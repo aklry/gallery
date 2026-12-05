@@ -228,6 +228,7 @@ export class PictureController {
             type: 'object',
             properties: {
                 file: { type: 'file', format: 'binary' },
+                submissionKey: { type: 'string' },
                 id: { type: 'string' },
                 spaceId: { type: 'string' }
             }

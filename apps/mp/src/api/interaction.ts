@@ -10,9 +10,11 @@ export function favoritePicture(params: PictureActionParams) {
 }
 
 export function recordPictureDownload(pictureId: string) {
-    return http.post<boolean, { pictureId: string }>('/api/v1/picture-download/record', {
-        pictureId
-    })
+    return http.post<boolean, { pictureId: string }>(
+        '/api/v1/picture-download/record',
+        { pictureId },
+        { showErrorToast: false, skipAuthHandler: true }
+    )
 }
 
 export function recordPictureView(pictureId: string) {

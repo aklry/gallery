@@ -32,19 +32,31 @@
         <!-- 内容区域 -->
         <div v-else-if="picture" class="detail-content">
             <!-- 图片区域 -->
-            <view class="image-wrapper">
+            <view class="image-wrapper" @tap="handlePreviewImage">
                 <image
+                    v-if="showThumbnail && !originalReady"
                     class="main-image"
+                    :src="picture.thumbnailUrl"
+                    mode="widthFix"
+                    @load="thumbnailReady = true"
+                    @error="thumbnailFailed = true"
+                />
+                <image
+                    v-if="(!showThumbnail || thumbnailReady) && !originalFailed"
+                    class="main-image"
+                    :class="{ 'loading-original': showThumbnail && !originalReady }"
                     :src="picture.url"
                     mode="widthFix"
-                    :lazy-load="true"
-                    @tap="handlePreviewImage"
-                    @load="onImageLoad"
+                    @load="originalReady = true"
+                    @error="originalFailed = true"
                 />
-                <view v-if="imageLoading" class="image-placeholder">
+                <view v-if="originalFailed && !showThumbnail" class="image-retry" @tap.stop="retryImage">
+                    图片加载失败，点击重试
+                </view>
+                <view v-else-if="!thumbnailReady && !originalReady" class="image-placeholder">
                     <view class="placeholder-shimmer"></view>
                 </view>
-                <view class="image-glass-overlay" @tap="handlePreviewImage">
+                <view v-if="thumbnailReady || originalReady" class="image-glass-overlay">
                     <view class="preview-hint">
                         <image class="preview-icon" :src="previewIcon" />
                         <text class="preview-text">全屏欣赏</text>
@@ -127,76 +139,10 @@
                 </view>
             </view>
 
-            <view v-if="commentsEnabled" id="comments" class="comments-card glass-effect">
-                <text class="section-title">评论{{ comments.count === null ? '' : ' · ' + comments.count }}</text>
-                <view id="comment-editor" class="comment-editor">
-                    <view v-if="comments.replyTo" class="reply-target">
-                        <text>回复 {{ comments.replyTo.userName || '图库用户' }}</text>
-                        <button :disabled="comments.saving" @tap="comments.replyTo = null">取消回复</button>
-                    </view>
-                    <textarea
-                        v-model="comments.draft"
-                        :focus="comments.inputFocused"
-                        :disabled="comments.saving"
-                        :maxlength="300"
-                        :placeholder="comments.replyTo ? '写下你的回复…' : '写下你的评论…'"
-                        @blur="comments.inputFocused = false"
-                    />
-                    <button
-                        class="comment-send"
-                        :disabled="comments.busy || !comments.draft.trim()"
-                        :loading="comments.saving"
-                        @tap="comments.submit()"
-                    >
-                        {{ comments.replyTo ? '发布回复' : '发布评论' }}
-                    </button>
-                </view>
-                <view v-if="comments.error" class="comment-status">
-                    <text>{{ comments.error }}</text>
-                    <button class="comment-link" @tap="comments.retry()">重试</button>
-                </view>
-                <text v-else-if="comments.loading" class="comment-status">正在加载评论…</text>
-                <text v-else-if="!commentRows.length" class="comment-status">还没有评论</text>
-                <view
-                    v-for="item in commentRows"
-                    :id="'comment-' + item.id"
-                    :key="item.id"
-                    class="comment-row"
-                    :class="{ 'comment-reply': item.parentId, 'comment-highlight': comments.highlighted === item.id }"
-                >
-                    <view class="comment-byline">
-                        <text class="comment-name">{{ item.userName || '图库用户' }}</text>
-                        <text v-if="item.userId === picture.user?.id" class="comment-author">作者</text>
-                        <text class="comment-time">{{ formatTime(item.createTime) }}</text>
-                    </view>
-                    <text class="comment-body">{{ item.content }}</text>
-                    <view class="comment-actions">
-                        <button v-if="isOwner && !item.parentId" @tap="comments.startReply(item)">回复</button>
-                        <button @tap="comments.moderate(item, item.userId === loginUser?.id)">
-                            {{ item.userId === loginUser?.id ? '删除' : '举报' }}
-                        </button>
-                    </view>
-                </view>
-                <view v-if="comments.pages > 1" class="comment-pager">
-                    <button
-                        :disabled="comments.busy || comments.current <= 1"
-                        @tap="comments.load(comments.current - 1, undefined, true)"
-                    >
-                        上一页
-                    </button>
-                    <text>{{ comments.current }} / {{ comments.pages }}</text>
-                    <button
-                        :disabled="comments.busy || comments.current >= comments.pages"
-                        @tap="comments.load(comments.current + 1, undefined, true)"
-                    >
-                        下一页
-                    </button>
-                </view>
-            </view>
             <!-- 底部悬浮操作栏 -->
             <view class="floating-action-bar">
                 <view class="bar-content glass-effect">
-                    <template v-if="!isOwner">
+                    <template v-if="userResolved && !isOwner">
                         <button
                             class="action-btn"
                             :class="{ 'is-active': picture.isLike }"
@@ -229,17 +175,6 @@
                             }}</text>
                         </button>
                     </template>
-                    <button
-                        v-if="commentsEnabled"
-                        class="action-btn"
-                        hover-class="action-btn--hover"
-                        @tap="scrollToComments()"
-                    >
-                        <view class="action-icon-wrap"><image class="action-icon" :src="commentIcon" /></view>
-                        <text class="action-text">{{
-                            comments.count ? '评论 ' + formatCount(comments.count) : '评论'
-                        }}</text>
-                    </button>
                     <button class="action-btn" hover-class="action-btn--hover" open-type="share">
                         <view class="action-icon-wrap bg-blue">
                             <image class="action-icon" :src="shareIcon" />
@@ -262,9 +197,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
-import { scrollToComments, usePictureComments } from './use-picture-comments'
 import { getPictureDetail } from '@/api/picture'
 import { likePicture, favoritePicture, recordPictureDownload, recordPictureView } from '@/api/interaction'
 import type { PictureDetail, UserActionStatus, UserInfo } from '@/api/types'
@@ -293,9 +227,6 @@ const ratioSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fi
 const defaultAvatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#ECFDF5"/><circle cx="60" cy="45" r="22" fill="#10B981"/><path d="M25 105 C 25 75, 95 75, 95 105" fill="#10B981" stroke="#10B981" stroke-width="4" stroke-linecap="round"/></svg>`
 const errorSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
 
-const commentIcon = buildDataUri(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linejoin="round"><path d="M21 11a8 8 0 0 1-8 8H9l-5 3v-6a8 8 0 1 1 17-5z"/></svg>'
-)
 const heartIcon = buildDataUri(heartSvg)
 const heartFilledIcon = buildDataUri(heartFilledSvg)
 const bookmarkIcon = buildDataUri(bookmarkSvg)
@@ -316,17 +247,19 @@ const picture = ref<PictureDetail | null>(null)
 const loading = ref(true)
 const error = ref('')
 const isLoginRequired = ref(false)
-const imageLoading = ref(true)
+const thumbnailReady = ref(false)
+const thumbnailFailed = ref(false)
+const originalReady = ref(false)
+const originalFailed = ref(false)
+const showThumbnail = computed(() =>
+    Boolean(picture.value?.thumbnailUrl && picture.value.thumbnailUrl !== picture.value.url && !thumbnailFailed.value)
+)
+const userResolved = ref(false)
 const likeLoading = ref(false)
 const favoriteLoading = ref(false)
 const downloadLoading = ref(false)
 const pictureId = ref('')
 const loginUser = ref<UserInfo | null>(null)
-
-const initialCommentId = ref('')
-const comments = reactive(usePictureComments(pictureId, ensureLoggedIn))
-const commentsEnabled = computed(() => picture.value?.reviewStatus === 1 && !picture.value.spaceId)
-const commentRows = computed(() => comments.threads.flatMap(root => [root, ...(root.replies || [])]))
 
 const isOwner = computed(() => {
     return Boolean(loginUser.value?.id && picture.value?.user?.id && loginUser.value.id === picture.value.user.id)
@@ -341,11 +274,15 @@ async function fetchDetail() {
     isLoginRequired.value = false
 
     try {
-        const [detail, user] = await Promise.allSettled([getPictureDetail(pictureId.value), getLoginUser()])
-        if (user.status === 'fulfilled') loginUser.value = user.value
-        if (detail.status === 'rejected') throw detail.reason
-        picture.value = detail.value
-        if (commentsEnabled.value) void comments.load(1, initialCommentId.value || undefined)
+        void getLoginUser()
+            .then(user => {
+                loginUser.value = user
+            })
+            .catch(() => {})
+            .finally(() => {
+                userResolved.value = true
+            })
+        picture.value = await getPictureDetail(pictureId.value)
         saveBrowseHistoryItem(picture.value)
         void recordPictureViewForDetail(picture.value, recordPictureView)
     } catch (err: any) {
@@ -367,9 +304,9 @@ async function handleManualLogin() {
     }
 }
 
-// 图片加载完成
-function onImageLoad() {
-    imageLoading.value = false
+function retryImage() {
+    thumbnailFailed.value = false
+    originalFailed.value = false
 }
 
 // 预览大图
@@ -461,11 +398,9 @@ async function handleFavorite() {
 async function handleDownload() {
     if (!picture.value || downloadLoading.value) return
 
-    const loggedIn = await ensureLoggedIn()
-    if (!loggedIn) return
-
     downloadLoading.value = true
     try {
+        if (!(await ensureLoggedIn())) return
         // 下载图片
         const downloadRes = await new Promise<UniApp.DownloadSuccessData>((resolve, reject) => {
             uni.downloadFile({
@@ -488,13 +423,13 @@ async function handleDownload() {
             })
         })
 
-        // 记录下载
-        await recordPictureDownload(picture.value.id)
-
-        // 更新下载数
-        picture.value.downloadNumber = (picture.value.downloadNumber || 0) + 1
-
         uni.showToast({ title: '已保存到相册', icon: 'success' })
+        const savedPicture = picture.value
+        void recordPictureDownload(savedPicture.id)
+            .then(recorded => {
+                if (recorded) savedPicture.downloadNumber = (savedPicture.downloadNumber || 0) + 1
+            })
+            .catch(() => {})
     } catch (err: any) {
         if (err.errMsg?.includes('auth deny') || err.errMsg?.includes('authorize')) {
             uni.showModal({
@@ -560,7 +495,6 @@ function formatTime(time?: string) {
 
 // 页面加载
 onLoad(options => {
-    initialCommentId.value = String(options?.commentId || '')
     pictureId.value = options?.id || ''
     if (pictureId.value) {
         fetchDetail()

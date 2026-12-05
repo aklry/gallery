@@ -58,10 +58,10 @@ export function uploadSpaceCover(spaceId: string, filePath: string) {
     })
 }
 
-export function uploadSpacePhoto(spaceId: string, filePath: string) {
+export function uploadSpacePhoto(spaceId: string, filePath: string, submissionKey: string) {
     return uploadFile<UploadPictureResult>('/api/v1/picture/upload', {
         filePath,
-        formData: { spaceId },
+        formData: { spaceId, submissionKey },
         showErrorToast: false
     })
 }

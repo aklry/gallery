@@ -32,7 +32,9 @@ export function listMyPictures(params: PageRequest) {
 }
 
 export function searchPictures(params: Partial<QueryPictureParams>) {
-    return http.post<PageResult<PictureItem>, Partial<QueryPictureParams>>('/api/v1/picture/query', params)
+    return http.post<PageResult<PictureItem>, Partial<QueryPictureParams>>('/api/v1/picture/query', params, {
+        showErrorToast: false
+    })
 }
 
 export function getPictureDetail(id: string) {

@@ -1,7 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsNotEmpty, IsOptional } from 'class-validator'
-
-import { IsString } from 'class-validator'
+import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator'
 
 export class UploadPictureDto {
     @IsNotEmpty()
@@ -14,4 +12,9 @@ export class UploadPictureDto {
     @IsOptional()
     @ApiProperty({ description: '空间id', required: false })
     spaceId?: string
+
+    @ApiProperty({ description: '空间照片重试标识', required: false })
+    @IsOptional()
+    @Matches(/^[a-z0-9]{16,64}$/)
+    submissionKey?: string
 }

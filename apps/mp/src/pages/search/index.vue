@@ -275,7 +275,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
 import { getPictureTagCategory, searchPictures } from '@/api/picture'
-import type { PictureItem, QueryPictureParams } from '@/api/types'
+import type { PictureItem } from '@/api/types'
 import {
     clearSearchHistory,
     readSearchHistory,
@@ -305,7 +305,9 @@ const columns = ref<WaterfallColumns>(createEmptyColumns())
 const currentPage = ref(1)
 const total = ref<number | null>(null)
 const loading = ref(false)
-const hasSearched = ref(false)
+const submitted = ref<SearchHistoryItem | null>(null)
+const hasSearched = computed(() => submitted.value !== null)
+let generation = 0
 const loadError = ref('')
 const loadedImages = ref<Record<string, boolean>>({})
 
@@ -328,15 +330,16 @@ const footerText = computed(() => {
 })
 const activeFilterText = computed(() => {
     const parts: string[] = []
-    if (selectedCategory.value) parts.push(selectedCategory.value)
-    if (selectedTags.value.length) parts.push(selectedTags.value.map(tag => `#${tag}`).join(' '))
+    if (submitted.value?.category) parts.push(submitted.value.category)
+    if (submitted.value?.tags.length) parts.push(submitted.value.tags.map(tag => `#${tag}`).join(' '))
     return parts.join(' · ')
 })
 const searchSummaryText = computed(() => {
-    if (normalizedKeyword.value) return normalizedKeyword.value
-    if (selectedCategory.value) return selectedCategory.value
-    if (selectedTags.value.length === 1) return `#${selectedTags.value[0]}`
-    if (selectedTags.value.length > 1) return `${selectedTags.value.length} 个标签`
+    const criteria = submitted.value
+    if (criteria?.keyword) return criteria.keyword
+    if (criteria?.category) return criteria.category
+    if (criteria?.tags.length === 1) return `#${criteria.tags[0]}`
+    if (criteria && criteria.tags.length > 1) return `${criteria.tags.length} 个标签`
     return '搜索结果'
 })
 const hotKeywords = computed(() =>
@@ -377,16 +380,6 @@ function uniqueTextList(values: Array<string | undefined | null>) {
     return [...new Set(values.map(value => value?.trim()).filter((value): value is string => Boolean(value)))]
 }
 
-function createSearchParams(page: number): Partial<QueryPictureParams> {
-    return {
-        current: String(page),
-        pageSize: String(PAGE_SIZE),
-        ...(normalizedKeyword.value ? { searchText: normalizedKeyword.value } : {}),
-        ...(selectedCategory.value ? { category: selectedCategory.value } : {}),
-        ...(selectedTags.value.length ? { tags: [...selectedTags.value] } : {})
-    }
-}
-
 function createCurrentHistoryItem(): SearchHistoryItem {
     return {
         keyword: normalizedKeyword.value,
@@ -396,6 +389,8 @@ function createCurrentHistoryItem(): SearchHistoryItem {
 }
 
 function resetResults() {
+    generation++
+    loading.value = false
     total.value = null
     currentPage.value = 1
     columns.value = createEmptyColumns()
@@ -419,22 +414,32 @@ async function loadSuggestions() {
 }
 
 async function loadPictures(reset = false) {
-    if (loading.value) return
-    if (!hasActiveCriteria.value) return
-    if (!reset && !hasMore.value) return
+    const criteria = submitted.value
+    if (!criteria) return
+    if (reset) resetResults()
+    if (loading.value || !hasMore.value) return
 
+    const requestGeneration = generation
     loading.value = true
     loadError.value = ''
-    const nextPage = reset ? 1 : currentPage.value
+    const nextPage = currentPage.value
 
     try {
-        const result = await searchPictures(createSearchParams(nextPage))
+        const result = await searchPictures({
+            current: String(nextPage),
+            pageSize: String(PAGE_SIZE),
+            ...(criteria.keyword ? { searchText: criteria.keyword } : {}),
+            ...(criteria.category ? { category: criteria.category } : {}),
+            ...(criteria.tags.length ? { tags: criteria.tags } : {})
+        })
+        if (requestGeneration !== generation) return
         const pictures = Array.isArray(result.list) ? result.list : []
 
         total.value = Number(result.total || 0)
-        columns.value = appendWaterfallItems(pictures, reset ? createEmptyColumns() : columns.value, COLUMN_WIDTH_RPX)
+        columns.value = appendWaterfallItems(pictures, columns.value, COLUMN_WIDTH_RPX)
         currentPage.value = nextPage + 1
     } catch (error) {
+        if (requestGeneration !== generation) return
         loadError.value = getErrorMessage(error, '搜索失败')
         if (hasPictures.value) {
             uni.showToast({
@@ -443,21 +448,15 @@ async function loadPictures(reset = false) {
             })
         }
     } finally {
-        loading.value = false
-        hasSearched.value = true
+        if (requestGeneration === generation) loading.value = false
     }
 }
 
-function persistCurrentSearch() {
-    if (!hasActiveCriteria.value) return
-    saveSearchHistoryItem(createCurrentHistoryItem())
-    syncSearchHistory()
-}
-
 function runSearch() {
-    persistCurrentSearch()
-    resetResults()
-    hasSearched.value = true
+    const criteria = createCurrentHistoryItem()
+    submitted.value = criteria
+    saveSearchHistoryItem(criteria)
+    syncSearchHistory()
     inputExpanded.value = false
     void loadPictures(true)
 }
@@ -475,13 +474,6 @@ function handleSearch() {
 }
 
 function handleRetrySearch() {
-    if (!hasActiveCriteria.value) {
-        handleResetCriteria()
-        return
-    }
-
-    resetResults()
-    hasSearched.value = true
     void loadPictures(true)
 }
 
@@ -506,7 +498,7 @@ function handleResetCriteria() {
     keyword.value = ''
     selectedCategory.value = ''
     selectedTags.value = []
-    hasSearched.value = false
+    submitted.value = null
     inputExpanded.value = false
     resetResults()
 }
@@ -639,20 +631,14 @@ onShow(() => {
 onPullDownRefresh(async () => {
     try {
         syncSearchHistory()
-        await loadSuggestions()
-        if (hasActiveCriteria.value && hasSearched.value) {
-            resetResults()
-            await loadPictures(true)
-        }
+        await Promise.all([loadSuggestions(), loadPictures(true)])
     } finally {
         uni.stopPullDownRefresh()
     }
 })
 
 onReachBottom(() => {
-    if (hasActiveCriteria.value && hasSearched.value) {
-        void loadPictures()
-    }
+    void loadPictures()
 })
 </script>
 

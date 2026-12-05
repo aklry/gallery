@@ -59,7 +59,7 @@
                         @tap="openSpace(space.id)"
                     >
                         <view class="tile-cover"
-                            ><AlbumCover :src="space.coverUrl || covers[space.id]" :team="space.spaceType === 1"
+                            ><AlbumCover :src="space.coverUrl || undefined" :team="space.spaceType === 1"
                         /></view>
                         <text class="album-name">{{ space.spaceName }}</text>
                         <text class="caption"
@@ -81,11 +81,10 @@
 </template>
 <script setup lang="ts">
 import AlbumCover from './album-cover.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import AppTabbar from '@/components/app-tabbar.vue'
 import { getLoginUser } from '@/api/user'
-import { listPictures } from '@/api/picture'
 import { createSpace, listMemberships, listOwnedSpaces, spaceDetailUrl, type Space } from '@/api/space'
 import { API_NOT_LOGIN_CODE } from '@/constants/api'
 import { RequestError } from '@/services/request'
@@ -96,36 +95,12 @@ const error = ref('')
 const owned = ref<Space[]>([])
 const joined = ref<Space[]>([])
 const showJoined = ref(false)
-const covers = ref<Record<string, string>>({})
 const creating = ref(false)
 const saving = ref(false)
 const name = ref('')
 const spaceType = ref(0)
 const visibleSpaces = computed(() => (showJoined.value ? joined.value : owned.value))
 const availableTypes = computed(() => [0, 1].filter(type => !owned.value.some(space => space.spaceType === type)))
-
-watch(visibleSpaces, async (spaces, _, onCleanup) => {
-    let active = true
-    onCleanup(() => {
-        active = false
-    })
-    for (const space of spaces) {
-        if (!active) return
-        if (space.coverUrl || !Number(space.totalCount)) continue
-        try {
-            const { list } = await listPictures({
-                spaceId: space.id,
-                current: '1',
-                pageSize: '1',
-                sortField: 'createTime',
-                sortOrder: 'desc'
-            })
-            if (active && list[0]) covers.value[space.id] = list[0].thumbnailUrl || list[0].url
-        } catch {
-            /* Keep the space initial when no cover is available. */
-        }
-    }
-})
 
 let revision = 0
 async function refresh() {
@@ -138,7 +113,6 @@ async function refresh() {
         const [mine, memberships] = await Promise.all([listOwnedSpaces(user.id), listMemberships()])
         if (request !== revision) return
         userId.value = user.id
-        covers.value = {}
         owned.value = mine.list
         joined.value = memberships.map(item => item.space).filter(space => space && space.userId !== user.id)
     } catch (err) {

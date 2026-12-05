@@ -2,7 +2,7 @@ import { request } from '@/services/request'
 import type { MessageItem, PageRequest, PageResult } from './types'
 
 export function getUnreadMessages(params: PageRequest) {
-    return request<PageResult<MessageItem>, PageRequest>('/api/v1/message/new/message', {
+    return request<PageResult<MessageItem>, PageRequest>('/api/v1/message/new/message?scope=mini-program', {
         method: 'GET',
         data: params,
         showErrorToast: false,
@@ -11,7 +11,7 @@ export function getUnreadMessages(params: PageRequest) {
 }
 
 export function getHistoryMessages(params: PageRequest) {
-    return request<PageResult<MessageItem>, PageRequest>('/api/v1/message/history/message', {
+    return request<PageResult<MessageItem>, PageRequest>('/api/v1/message/history/message?scope=mini-program', {
         method: 'GET',
         data: params,
         showErrorToast: false,
@@ -29,7 +29,7 @@ export function readMessage(id: string) {
 }
 
 export function readAllMessages() {
-    return request<boolean>('/api/v1/message/read/all/message', {
+    return request<boolean>('/api/v1/message/read/all/message?scope=mini-program', {
         method: 'POST',
         showErrorToast: false,
         skipAuthHandler: true
